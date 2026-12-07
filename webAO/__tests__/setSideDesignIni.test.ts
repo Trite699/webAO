@@ -15,6 +15,7 @@ jest.mock("../client", () => ({
 jest.mock("../utils/resolveLocalAsset", () => ({
   getLocalOverrideUrl: (): string | null => null,
   resolveAssetUrl: (url: string): string => url,
+  parseCharacterAssetUrl: () => null,
 }));
 
 jest.mock("../utils/fileExists", () => ({
