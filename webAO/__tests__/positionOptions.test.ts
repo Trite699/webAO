@@ -1,16 +1,20 @@
 /** @jest-environment jsdom */
-import { ensurePositionOption } from "../viewport/utils/positionOptions";
-
 const mockSetSide = jest.fn();
 jest.mock("../client", () => ({
   client: {
     charID: 0,
     chars: [{ side: "def" }],
-    viewport: { getBackgroundName: () => "testbg", set_side: (a: any) => mockSetSide(a) },
+    viewport: {
+      getBackgroundName: () => "testbg",
+      set_side: (a: any) => mockSetSide(a),
+    },
   },
 }));
 
-import { handleSP } from "../packets/handlers/handleSP";
+const { ensurePositionOption } = await import(
+  "../viewport/utils/positionOptions"
+);
+const { handleSP } = await import("../packets/handlers/handleSP");
 
 function buildSelect() {
   document.body.innerHTML = "";
