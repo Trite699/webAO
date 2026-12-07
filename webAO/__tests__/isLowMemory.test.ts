@@ -1,7 +1,3 @@
-import { isLowMemory } from '../client/isLowMemory';
-import { setOldLoading } from '../client';
-import { AO_HOST, setAOhost } from '../client/aoHost';
-
 // Mock the setOldLoading function and prevent any network requests
 jest.mock('../client', () => ({
   setOldLoading: jest.fn(),
@@ -20,6 +16,10 @@ jest.mock('../utils/fileExists', () => ({
   __esModule: true,
   default: jest.fn().mockResolvedValue(false),
 }));
+
+const { isLowMemory } = await import('../client/isLowMemory');
+const { setOldLoading } = await import('../client');
+const { setAOhost } = await import('../client/aoHost');
 
 // Set AO_HOST to a valid URL before tests run
 beforeAll(() => {
@@ -65,5 +65,4 @@ describe('isLowMemory', () => {
       expect(setOldLoading).toHaveBeenCalledWith(true);
     }
   });
-
 });
