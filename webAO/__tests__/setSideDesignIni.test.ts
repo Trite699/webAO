@@ -1,6 +1,3 @@
-import fileExists from "../utils/fileExists";
-import * as backgroundDesignParser from "../viewport/utils/backgroundDesignParser";
-
 jest.mock("../client/aoHost", () => ({
   AO_HOST: "http://asset.test/base/",
 }));
@@ -24,8 +21,12 @@ jest.mock("../utils/fileExists", () => ({
   default: jest.fn(),
 }));
 
+const { default: fileExists } = await import("../utils/fileExists");
+const backgroundDesignParser = await import(
+  "../viewport/utils/backgroundDesignParser"
+);
 // Imported after the mocks above so set_side picks them up.
-import { set_side } from "../viewport/utils/setSide";
+const { set_side } = await import("../viewport/utils/setSide");
 
 const mockFileExists = fileExists as unknown as jest.Mock;
 // spyOn -- rather than jest.mock()'s factory combined with either
