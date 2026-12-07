@@ -4,7 +4,45 @@ import iniParse from "../iniParse";
 import request from "../services/request";
 import { AO_HOST } from "./aoHost";
 import { getLocalCharacterSync } from "../utils/localCharacterStore";
-import { getLocalIconUrl, getRemoteUrl } from "../utils/resolveLocalAsset";
+import {
+  getLocalIconUrl,
+  getRemoteUrl,
+  getRemoteUrlVariants,
+} from "../utils/resolveLocalAsset";
+import {
+  getRemoteCharacter,
+  rememberRemotePath,
+} from "../utils/remoteCharacterStore";
+
+/** Why the last char.ini load failed, keyed by lowercased character name. */
+const iniLoadErrors = new Map<string, string>();
+
+export function getCharIniError(name: string): string | undefined {
+  return iniLoadErrors.get(name.toLowerCase());
+}
+
+/**
+ * Fetches char.ini text. CDN (remote) characters are often hosted on
+ * case-sensitive file servers where the file is "Char.ini", so retry with
+ * other spellings before giving up.
+ */
+async function fetchIniText(name: string, iniUrl: string): Promise<string> {
+  try {
+    return (await request(iniUrl)) as string;
+  } catch (err) {
+    if (!getRemoteCharacter(name)) throw err;
+    for (const v of getRemoteUrlVariants(iniUrl)) {
+      try {
+        const text = (await request(v.url)) as string;
+        rememberRemotePath(v.name, v.path);
+        return text;
+      } catch {
+        /* try the next spelling */
+      }
+    }
+    throw err;
+  }
+}
 
 /**
  * Resolves the character icon src, preferring a locally-imported
@@ -82,17 +120,26 @@ export const ensureCharIni = async (charid: number): Promise<any> => {
   let cini: any = {};
 
   const localChar = getLocalCharacterSync(char.name);
+  const isRemote = !localChar && !!getRemoteCharacter(char.name);
+  let iniFailed = false;
   try {
     const cinidata = localChar
       ? localChar.iniText
-      : await request(
+      : await fetchIniText(
+          char.name,
           `${AO_HOST}characters/${encodeURI(char.name.toLowerCase())}/char.ini`,
         );
     cini = iniParse(cinidata);
+    iniLoadErrors.delete(char.name.toLowerCase());
   } catch (err) {
     cini = {};
+    iniFailed = true;
     if (img) img.classList.add("noini");
-    console.warn(`character ${char.name} is missing from webAO`);
+    const reason = err instanceof Error ? err.message : String(err);
+    iniLoadErrors.set(char.name.toLowerCase(), reason);
+    console.warn(
+      `character ${char.name} is missing from webAO (char.ini failed: ${reason})`,
+    );
   }
 
   const default_options = {
@@ -120,7 +167,9 @@ export const ensureCharIni = async (charid: number): Promise<any> => {
       ? safeTags(cini.options.category).toLowerCase()
       : safeTags(cini.options.chat).toLowerCase();
   char.icon = img ? img.src : "";
-  char.inifile = cini;
+  // A failed load of a CDN character is usually transient (slow CDN, CORS or
+  // mixed-content hiccup), so don't cache the empty ini: the next pick retries.
+  if (!(iniFailed && isRemote)) char.inifile = cini;
 
   if (
     char.blips === "male" &&
