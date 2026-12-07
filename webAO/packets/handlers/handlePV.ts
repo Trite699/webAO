@@ -3,7 +3,10 @@ import fileExists from "../../utils/fileExists";
 import { updateActionCommands } from "../../dom/updateActionCommands";
 import { pickEmotion } from "../../dom/pickEmotion";
 import { AO_HOST } from "../../client/aoHost";
-import { ensureCharIni } from "../../client/handleCharacterInfo";
+import {
+  ensureCharIni,
+  getCharIniError,
+} from "../../client/handleCharacterInfo";
 import { resolveAssetUrl } from "../../utils/resolveLocalAsset";
 import { refreshCustomShouts } from "../../client/customShoutPicker";
 import { loadSoundList } from "../../client/loadSoundList";
@@ -42,11 +45,28 @@ export const handlePV = async (args: string[]) => {
   loadSoundList(me.name);
   me.side = ini.options.side;
   updateActionCommands(me.side);
-  if (ini.emotions.number === 0) {
+  // iniParse yields strings ("45"); big characters may also omit/misstate
+  // "number", so fall back to the highest numeric key in [Emotions].
+  let emoteCount = Number(ini.emotions.number) || 0;
+  if (emoteCount === 0) {
+    emoteCount = Object.keys(ini.emotions)
+      .filter((k) => /^\d+$/.test(k))
+      .reduce((max, k) => Math.max(max, Number(k)), 0);
+  }
+  ini.emotions.number = emoteCount;
+  if (emoteCount === 0) {
+    const iniError = getCharIniError(me.name);
     emotesList.innerHTML = `<span
 					id="emo_0"
 					alt="unavailable"
 					class="emote_button">No emotes available</span>`;
+    if (iniError) {
+      console.error(`Couldn't load char.ini for ${me.name}: ${iniError}`);
+      const note = document.createElement("div");
+      note.style.cssText = "font-size:0.8em;opacity:0.8;";
+      note.textContent = `Couldn't load char.ini (${iniError}). If this is a CDN character, check the CDN allows CORS and is reachable over HTTPS.`;
+      emotesList.appendChild(note);
+    }
   } else {
     // Probe extensions once using button1_off, then reuse for all emotes
     const charPath = `${AO_HOST}characters/${encodeURI(me.name.toLowerCase())}/emotions/`;
@@ -58,7 +78,7 @@ export const handlePV = async (args: string[]) => {
       }
     }
 
-    for (let i = 1; i <= ini.emotions.number; i++) {
+    for (let i = 1; i <= emoteCount; i++) {
       try {
         // FIX: Trim every element to remove invisible \r carriage returns
         const emoteinfo = ini.emotions[i].split("#").map(str => str.trim());
