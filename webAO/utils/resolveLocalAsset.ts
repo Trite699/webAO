@@ -3,6 +3,7 @@ import {
   getRemoteCharacter,
   lookupRemotePath,
   caseVariants,
+  remoteFileVerdict,
 } from "./remoteCharacterStore";
 
 // Object URLs are cheap to create but should be created once per blob and
@@ -253,4 +254,20 @@ export function getRemoteUrlVariants(
 /** Local override, else remote CDN rewrite, else the URL unchanged. */
 export function resolveAssetUrl(url: string): string {
   return getLocalOverrideUrl(url) ?? getRemoteUrl(url) ?? url;
+}
+
+/**
+ * For a CDN character with a real file list, answers whether the file at this
+ * "characters/<n>/<file>" URL exists without touching the network; "unknown"
+ * for everything else (local characters, no list, partial list).
+ */
+export function getRemoteIndexVerdict(url: string): "yes" | "no" | "unknown" {
+  const parsed = parseCharacterAssetUrl(url);
+  if (!parsed) return "unknown";
+  if (!getRemoteCharacter(parsed.charactername)) return "unknown";
+  if (getLocalCharacterSync(parsed.charactername)) return "unknown";
+  return remoteFileVerdict(
+    parsed.charactername,
+    parsed.filename.split("?")[0],
+  );
 }
