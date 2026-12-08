@@ -303,7 +303,10 @@ function parseGithubRaw(base: string) {
 /** Fetches the character folder's file list from GitHub (one API call). */
 export async function loadRemoteIndex(rec: RemoteCharacter): Promise<void> {
   const gh = parseGithubRaw(rec.base);
-  if (!gh) return;
+  if (!gh) {
+    await loadListingIndex(rec);
+    return;
+  }
   const cacheKey = INDEX_PREFIX + rec.name;
   const idx = indexFor(rec.name);
   try {
@@ -345,3 +348,137 @@ export async function loadRemoteIndex(rec: RemoteCharacter): Promise<void> {
 remotes.forEach((rec) => {
   void loadRemoteIndex(rec);
 });
+
+const SEED_EXTS = [".webp", ".apng", ".gif", ".png", ".avif"];
+
+/**
+ * CDNs without a file list (anything but raw.githubusercontent.com) are
+ * usually case-sensitive, while webAO lowercases every name it reads from
+ * char.ini ("Normal" -> "normal"), so sprites like "(a)/Normal.webp" or
+ * "anim/NormalTA.webp" 404. The raw char.ini still has the author's real
+ * spelling, so register each emote's preanim/sprite under its lowercase key
+ * (for the (a)/(b)/no-prefix variants webAO requests) -- the same index the
+ * GitHub file list fills, which is why GitHub-hosted characters already work.
+ */
+export function seedRemoteCaseFromIni(
+  name: string,
+  iniText: string,
+  extensions: string[] = [],
+): void {
+  if (!getRemoteCharacter(name)) return;
+  const idx = indexFor(name);
+  const exts = new Set(SEED_EXTS);
+  extensions.forEach((e) => exts.add(e.replace(/\.static$/i, "")));
+  let inEmotions = false;
+  for (const raw of iniText.split(/\r\n|\r|\n/)) {
+    const line = raw.trim();
+    const sec = /^\[\s*([^\]]*)\s*\]$/.exec(line);
+    if (sec) {
+      inEmotions = sec[1].trim().toLowerCase() === "emotions";
+      continue;
+    }
+    if (!inEmotions) continue;
+    const m = /^\d+\s*=\s*(.*)$/.exec(line);
+    if (!m) continue;
+    const parts = m[1].split("#").map((x) => x.trim());
+    for (const base of [parts[1], parts[2]]) {
+      if (!base || base === "-") continue;
+      for (const prefix of ["", "(a)", "(b)"]) {
+        for (const ext of exts) {
+          const real = `${prefix}${base}${ext}`;
+          const key = real.toLowerCase();
+          if (!idx.has(key)) idx.set(key, real);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Entries of an Apache / nginx / Caddy style auto-index page: relative links
+ * only (no "?sort" links, parent "../", absolute paths or other hosts).
+ * Folders end in "/". Names are URL-decoded.
+ */
+export function parseDirectoryListing(
+  html: string,
+): { name: string; dir: boolean }[] {
+  const out: { name: string; dir: boolean }[] = [];
+  const re = /href\s*=\s*["']([^"'#]+)["']/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const href = m[1];
+    if (href.startsWith("?") || href.startsWith("/") || href.startsWith("."))
+      continue;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(href)) continue;
+    let name = href;
+    try {
+      name = decodeURIComponent(href);
+    } catch {
+      /* keep the raw link */
+    }
+    out.push({ name, dir: name.endsWith("/") });
+  }
+  return out;
+}
+
+const LISTING_MAX_DIRS = 40;
+const LISTING_MAX_DEPTH = 3;
+const LISTING_MAX_FILES = 3000;
+
+/**
+ * For CDNs that aren't GitHub: if the character folder has a browsable
+ * directory listing (and CORS lets us read it), index every file in it so
+ * sprites resolve to their exact on-disk spelling -- including names no
+ * guess can get right. Fails silently when there's no
+ * listing; the char.ini spellings and case variants still apply.
+ */
+async function loadListingIndex(rec: RemoteCharacter): Promise<void> {
+  const cacheKey = INDEX_PREFIX + rec.name;
+  const idx = indexFor(rec.name);
+  try {
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      const parsed = JSON.parse(cached) as { base: string; paths: string[] };
+      if (parsed.base === rec.base && parsed.paths.length > 0) {
+        parsed.paths.forEach((p) => idx.set(p.toLowerCase(), p));
+        return;
+      }
+    }
+  } catch {
+    /* fall through to network */
+  }
+  const paths: string[] = [];
+  let dirsSeen = 0;
+  const walk = async (rel: string, depth: number): Promise<void> => {
+    if (dirsSeen >= LISTING_MAX_DIRS || paths.length >= LISTING_MAX_FILES)
+      return;
+    dirsSeen += 1;
+    let html: string;
+    try {
+      const res = await fetch(
+        rec.base + rel.split("/").map(encodeURIComponent).join("/"),
+      );
+      if (!res.ok) return;
+      html = await res.text();
+    } catch {
+      return; // no CORS / offline / no listing
+    }
+    const subdirs: string[] = [];
+    for (const e of parseDirectoryListing(html)) {
+      if (e.dir) {
+        if (depth < LISTING_MAX_DEPTH) subdirs.push(rel + e.name);
+      } else {
+        paths.push(rel + e.name);
+      }
+    }
+    await Promise.all(subdirs.map((d) => walk(d, depth + 1)));
+  };
+  await walk("", 0);
+  if (paths.length === 0) return;
+  paths.forEach((p) => idx.set(p.toLowerCase(), p));
+  try {
+    localStorage.setItem(cacheKey, JSON.stringify({ base: rec.base, paths }));
+  } catch {
+    /* cache is optional */
+  }
+}
