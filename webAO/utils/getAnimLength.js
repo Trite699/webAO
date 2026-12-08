@@ -1,5 +1,5 @@
 import calculatorHandler from "./calculatorHandler";
-import fileExists from "./fileExists";
+import { firstExistingIndex } from "./filesExist";
 import { requestBuffer } from "../services/request";
 import {
   getLocalOverrideUrl,
@@ -42,20 +42,17 @@ const getAnimLength = async (url) => {
     return 0;
   }
 
-  // Network character: check every extension in parallel (matching how
-  // every other asset lookup in webAO works, e.g. filesExist.ts) rather
-  // than one at a time, then use the first that exists in priority order.
-  const existsPerExtension = await Promise.all(
-    extensions.map((extension) => fileExists(`${url}${extension}`)),
+  // Network character: check every extension in parallel (exact spellings
+  // first, case variants only if none matched), then use the first that
+  // exists in priority order.
+  const i = await firstExistingIndex(
+    extensions.map((extension) => `${url}${extension}`),
   );
-  for (let i = 0; i < extensions.length; i++) {
-    if (existsPerExtension[i]) {
-      const extension = extensions[i];
-      const urlWithExtension = `${url}${extension}`;
-      const resolvedUrl = resolveAssetUrl(urlWithExtension);
-      const fileBuffer = await requestBuffer(resolvedUrl);
-      return calculatorHandler[extension](fileBuffer);
-    }
+  if (i >= 0) {
+    const extension = extensions[i];
+    const resolvedUrl = resolveAssetUrl(`${url}${extension}`);
+    const fileBuffer = await requestBuffer(resolvedUrl);
+    return calculatorHandler[extension](fileBuffer);
   }
   return 0;
 };
