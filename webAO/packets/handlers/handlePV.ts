@@ -1,5 +1,5 @@
 import { client } from "../../client";
-import fileExists from "../../utils/fileExists";
+import { firstExistingIndex } from "../../utils/filesExist";
 import { updateActionCommands } from "../../dom/updateActionCommands";
 import { pickEmotion } from "../../dom/pickEmotion";
 import { AO_HOST } from "../../client/aoHost";
@@ -19,6 +19,11 @@ function addEmoteButton(i: number, imgurl: string, desc: string) {
   emote_item.src = resolveAssetUrl(imgurl);
   emote_item.alt = desc;
   emote_item.title = desc;
+  // Big characters have dozens or hundreds of buttons; let the browser fetch
+  // only the ones that are actually on screen instead of all of them at once
+  // (which also starves the requests that load the character's sprites).
+  emote_item.loading = "lazy";
+  emote_item.decoding = "async";
   emote_item.onclick = () => {
     window.pickEmotion(i);
   };
@@ -70,18 +75,19 @@ export const handlePV = async (args: string[]) => {
   } else {
     // Probe extensions once using button1_off, then reuse for all emotes
     const charPath = `${AO_HOST}characters/${encodeURI(me.name.toLowerCase())}/emotions/`;
-    let emoteExtension = client.emotions_extensions[0];
-    for (const extension of client.emotions_extensions) {
-      if (await fileExists(`${charPath}button1_off${extension}`)) {
-        emoteExtension = extension;
-        break;
-      }
-    }
+    // All extensions are checked at once (not one round trip each).
+    const extIdx = await firstExistingIndex(
+      client.emotions_extensions.map(
+        (extension) => `${charPath}button1_off${extension}`,
+      ),
+    );
+    const emoteExtension =
+      client.emotions_extensions[extIdx >= 0 ? extIdx : 0];
 
     for (let i = 1; i <= emoteCount; i++) {
       try {
         // FIX: Trim every element to remove invisible \r carriage returns
-        const emoteinfo = ini.emotions[i].split("#").map(str => str.trim());
+        const emoteinfo = ini.emotions[i].split("#").map((str: string) => str.trim());
         if (emoteinfo[4] === undefined || emoteinfo[4] === "") {
           emoteinfo[4] = "1";
         }
