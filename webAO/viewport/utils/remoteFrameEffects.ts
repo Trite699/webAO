@@ -13,7 +13,11 @@ import request from "../../services/request";
 import { AO_HOST } from "../../client/aoHost";
 import { packFrameEffects } from "../../client/packFrameEffects";
 import { getLocalCharacterSync } from "../../utils/localCharacterStore";
-import { getRemoteCharacter } from "../../utils/remoteCharacterStore";
+import {
+  getRemoteCharacter,
+  seedRemoteCaseFromIni,
+} from "../../utils/remoteCharacterStore";
+import { client } from "../../client";
 import { probeRemoteSound } from "../../utils/remoteSounds";
 import { ChatMsg } from "../interfaces/ChatMsg";
 
@@ -28,7 +32,10 @@ function loadRemoteIni(name: string): Promise<any | null> {
   if (!p) {
     // request() rewrites characters/<name>/... to the CDN for remote characters
     p = request(`${AO_HOST}characters/${encodeURI(key)}/char.ini`)
-      .then((txt: string): any => iniParse(txt))
+      .then((txt: string): any => {
+        seedRemoteCaseFromIni(key, txt, client.emote_extensions);
+        return iniParse(txt);
+      })
       .catch((): null => null);
     iniCache.set(key, p);
     // don't remember failures forever fucking shit
@@ -71,6 +78,9 @@ function packPlain(
 export async function deriveRemoteFrameEffects(chatmsg: ChatMsg): Promise<void> {
   const name = chatmsg.name;
   if (!name || !getRemoteCharacter(name) || getLocalCharacterSync(name)) return;
+  // Always load the CDN char.ini first: it also teaches webAO the real
+  // (mixed-case) sprite file names before any sprite is requested.
+  const ini = await loadRemoteIni(name);
   if (
     !isEmpty(chatmsg.frame_sfx) ||
     !isEmpty(chatmsg.frame_screenshake) ||
@@ -79,7 +89,6 @@ export async function deriveRemoteFrameEffects(chatmsg: ChatMsg): Promise<void> 
     return; // the sender already sent frame data
   }
 
-  const ini = await loadRemoteIni(name);
   if (!ini) return;
 
   const preanim = (chatmsg.preanim || "").toLowerCase();
