@@ -12,6 +12,7 @@ import {
 import {
   getRemoteCharacter,
   rememberRemotePath,
+  seedRemoteCaseFromIni,
 } from "../utils/remoteCharacterStore";
 
 /** Why the last char.ini load failed, keyed by lowercased character name. */
@@ -129,6 +130,9 @@ export const ensureCharIni = async (charid: number): Promise<any> => {
           char.name,
           `${AO_HOST}characters/${encodeURI(char.name.toLowerCase())}/char.ini`,
         );
+    if (isRemote) {
+      seedRemoteCaseFromIni(char.name, cinidata, client.emote_extensions);
+    }
     cini = iniParse(cinidata);
     iniLoadErrors.delete(char.name.toLowerCase());
   } catch (err) {
