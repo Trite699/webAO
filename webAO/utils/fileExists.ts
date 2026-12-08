@@ -1,5 +1,6 @@
 import {
   getLocalOverrideUrl,
+  getRemoteIndexVerdict,
   getRemoteUrl,
   getRemoteUrlVariants,
 } from "./resolveLocalAsset";
@@ -64,55 +65,115 @@ function loadsAsMedia(target: string, timeoutMs = 6000): Promise<boolean> {
   });
 }
 
+/**
+ * Origins whose HEAD requests fail outright (no CORS headers). Once seen, image
+ * and audio probes on them go straight to the <img>/<audio> check instead of
+ * paying for a HEAD that can't succeed first -- halves the latency of every
+ * probe against such a CDN.
+ */
+const headBlockedOrigins = new Set<string>();
+
+function originOf(target: string): string {
+  try {
+    return new URL(target, window.location.href).origin;
+  } catch {
+    return "";
+  }
+}
+
 async function exists(target: string): Promise<boolean> {
+  const path = target.split(/[?#]/)[0];
+  const isMedia = IMAGE_EXT.test(path) || AUDIO_EXT.test(path);
+  const cross = isCrossOrigin(target);
+  if (isMedia && cross && headBlockedOrigins.has(originOf(target))) {
+    return loadsAsMedia(target);
+  }
   const r = await headOk(target);
   if (r === "ok") return true;
-  if (r === "unknown" && isCrossOrigin(target)) return loadsAsMedia(target);
+  if (r === "unknown" && cross) {
+    if (isMedia) headBlockedOrigins.add(originOf(target));
+    return loadsAsMedia(target);
+  }
   return false;
 }
 
-const cache = new Map<string, Promise<boolean>>();
+/** How long a "missing" answer is remembered before it may be re-probed. */
+const MISS_TTL_MS = 15000;
 
-export default function fileExists(url: string): Promise<boolean> {
-  const cached = cache.get(url);
-  if (cached !== undefined) return cached;
-
-  // Every character-asset URL webAO builds follows the same
-  // ".../characters/<name>/<filename>" shape. If <name> is a locally
-  // imported character and it has that file, skip the network entirely --
-  // this is what makes fully-local custom characters work without ever
-  // being uploaded anywhere.
-  if (getLocalOverrideUrl(url) !== null) {
-    const promise = Promise.resolve(true);
-    cache.set(url, promise);
-    return promise;
-  }
-
-  const promise = (async () => {
-    if (await exists(getRemoteUrl(url) ?? url)) return true;
-    // Case-sensitive fix
-    for (const v of getRemoteUrlVariants(url)) {
-      if (await exists(v.url)) {
-        rememberRemotePath(v.name, v.path);
-        return true;
-      }
-    }
-    return false;
-  })();
-
-  // Only cache successful lookups permanently. A transient failure (slow
-  // response, DNS hiccup, server blip) would otherwise be cached forever
-  // for the rest of the session, silently and permanently "hiding" a sprite
-  // that actually exists -- with no console error, since resolve(false) is
-  // a normal resolution, not a rejection. Failures are cached briefly to
-  // avoid hammering a genuinely-missing file with retries every tick, but
-  // are allowed to be retried instead of being permanent.
-  promise.then((exists) => {
-    if (!exists) {
-      cache.delete(url);
+function remember(
+  store: Map<string, Promise<boolean>>,
+  key: string,
+  promise: Promise<boolean>,
+): Promise<boolean> {
+  store.set(key, promise);
+  // Hits are kept for the session. Misses are only remembered briefly: long
+  // enough that a burst of lookups doesn't hammer a missing file, short enough
+  // that a transient failure (slow response, DNS hiccup) isn't permanent.
+  promise.then((ok) => {
+    if (!ok) {
+      setTimeout(() => {
+        if (store.get(key) === promise) store.delete(key);
+      }, MISS_TTL_MS);
     }
   });
-
-  cache.set(url, promise);
   return promise;
+}
+
+const exactCache = new Map<string, Promise<boolean>>();
+const variantCache = new Map<string, Promise<boolean>>();
+
+/**
+ * Does exactly this URL exist? (For a CDN character: at the spelling webAO
+ * currently believes in -- see rememberRemotePath.) One request at most, and
+ * none when a real file list already knows the answer.
+ */
+export function fileExistsExact(url: string): Promise<boolean> {
+  const verdict = getRemoteIndexVerdict(url);
+  if (verdict === "yes") return Promise.resolve(true);
+  if (verdict === "no") return Promise.resolve(false);
+
+  // Keyed by the URL actually requested, so learning a character's real
+  // spelling (a new target) isn't answered by an old miss.
+  const target = getRemoteUrl(url) ?? url;
+  const hit = exactCache.get(target);
+  if (hit !== undefined) return hit;
+
+  // Every character-asset URL webAO builds follows the same
+  // ".../characters/<n>/<filename>" shape. If <n> is a locally imported
+  // character and it has that file, skip the network entirely -- this is what
+  // makes fully-local custom characters work without ever being uploaded.
+  if (getLocalOverrideUrl(url) !== null) {
+    return remember(exactCache, target, Promise.resolve(true));
+  }
+  return remember(exactCache, target, exists(target));
+}
+
+/**
+ * Case-sensitive CDNs: tries the other spellings of a CDN character's file
+ * (see getRemoteUrlVariants) all at once instead of one after another, and
+ * remembers the one that works. false for non-CDN characters.
+ */
+export function fileExistsVariants(url: string): Promise<boolean> {
+  if (getRemoteIndexVerdict(url) !== "unknown") {
+    // A real file list already told us the exact answer in fileExistsExact.
+    return Promise.resolve(false);
+  }
+  const hit = variantCache.get(url);
+  if (hit !== undefined) return hit;
+  const variants = getRemoteUrlVariants(url);
+  if (variants.length === 0) return Promise.resolve(false);
+
+  const promise = (async () => {
+    const results = await Promise.all(variants.map((v) => exists(v.url)));
+    const i = results.indexOf(true);
+    if (i < 0) return false;
+    rememberRemotePath(variants[i].name, variants[i].path);
+    return true;
+  })();
+  return remember(variantCache, url, promise);
+}
+
+export default async function fileExists(url: string): Promise<boolean> {
+  if (await fileExistsExact(url)) return true;
+  return fileExistsVariants(url);
 }
