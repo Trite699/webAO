@@ -261,6 +261,47 @@ function indexFor(name: string): Map<string, string> {
   return m;
 }
 
+interface AuthIndex {
+  paths: Set<string>;
+  /** The listing covers the whole folder (nothing truncated / skipped). */
+  complete: boolean;
+  /** Loaded from the network this session (not from the localStorage cache). */
+  fresh: boolean;
+}
+const authIndex = new Map<string, AuthIndex>();
+
+/** Records a real file list (GitHub tree / directory listing) for a character. */
+export function setAuthoritativeIndex(
+  name: string,
+  paths: string[],
+  complete: boolean,
+  fresh: boolean,
+): void {
+  authIndex.set(name.toLowerCase(), {
+    paths: new Set(paths.map((p) => p.toLowerCase())),
+    complete,
+    fresh,
+  });
+}
+
+/**
+ * Whether a file (lower-cased path inside the character folder) exists,
+ * according to a real file list, with no network probing:
+ *  - "yes": the list has it.
+ *  - "no": the list is complete and was fetched this session, so absence is
+ *    trustworthy (lets a webp-only character skip the .gif/.png/.apng probes).
+ *  - "unknown": no list, or only a cached / partial one.
+ */
+export function remoteFileVerdict(
+  name: string,
+  lowerPath: string,
+): "yes" | "no" | "unknown" {
+  const a = authIndex.get(name.toLowerCase());
+  if (!a) return "unknown";
+  if (a.paths.has(lowerPath.toLowerCase())) return "yes";
+  return a.complete && a.fresh ? "no" : "unknown";
+}
+
 /** Real-cased path (relative to the character folder) for a lower-cased one. */
 export function lookupRemotePath(name: string, lowerPath: string): string | undefined {
   return pathIndex.get(name.toLowerCase())?.get(lowerPath.toLowerCase());
@@ -312,9 +353,14 @@ export async function loadRemoteIndex(rec: RemoteCharacter): Promise<void> {
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
-      const parsed = JSON.parse(cached) as { base: string; paths: string[] };
+      const parsed = JSON.parse(cached) as {
+        base: string;
+        paths: string[];
+        complete?: boolean;
+      };
       if (parsed.base === rec.base) {
         parsed.paths.forEach((p) => idx.set(p.toLowerCase(), p));
+        setAuthoritativeIndex(rec.name, parsed.paths, !!parsed.complete, false);
         return;
       }
     }
@@ -329,13 +375,19 @@ export async function loadRemoteIndex(rec: RemoteCharacter): Promise<void> {
     if (!res.ok) return;
     const data = (await res.json()) as {
       tree?: { path: string; type: string }[];
+      truncated?: boolean;
     };
     const paths = (data.tree ?? [])
       .filter((t) => t.type === "blob")
       .map((t) => t.path);
     paths.forEach((p) => idx.set(p.toLowerCase(), p));
+    const complete = !data.truncated;
+    setAuthoritativeIndex(rec.name, paths, complete, true);
     try {
-      localStorage.setItem(cacheKey, JSON.stringify({ base: rec.base, paths }));
+      localStorage.setItem(
+        cacheKey,
+        JSON.stringify({ base: rec.base, paths, complete }),
+      );
     } catch {
       /* cache is optional */
     }
@@ -429,7 +481,7 @@ const LISTING_MAX_FILES = 3000;
  * For CDNs that aren't GitHub: if the character folder has a browsable
  * directory listing (and CORS lets us read it), index every file in it so
  * sprites resolve to their exact on-disk spelling -- including names no
- * guess can get right. Fails silently when there's no
+ * guess can get right, like "DryHeave". Fails silently when there's no
  * listing; the char.ini spellings and case variants still apply.
  */
 async function loadListingIndex(rec: RemoteCharacter): Promise<void> {
@@ -438,10 +490,17 @@ async function loadListingIndex(rec: RemoteCharacter): Promise<void> {
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
-      const parsed = JSON.parse(cached) as { base: string; paths: string[] };
+      const parsed = JSON.parse(cached) as {
+        base: string;
+        paths: string[];
+        complete?: boolean;
+      };
       if (parsed.base === rec.base && parsed.paths.length > 0) {
+        // Use the cached list right away (positives only), then refresh it
+        // below: a CDN of your own has no rate limit, so staying current is
+        // cheap and lets "file is missing" answers be trusted this session.
         parsed.paths.forEach((p) => idx.set(p.toLowerCase(), p));
-        return;
+        setAuthoritativeIndex(rec.name, parsed.paths, !!parsed.complete, false);
       }
     }
   } catch {
@@ -449,24 +508,32 @@ async function loadListingIndex(rec: RemoteCharacter): Promise<void> {
   }
   const paths: string[] = [];
   let dirsSeen = 0;
+  let complete = true;
   const walk = async (rel: string, depth: number): Promise<void> => {
-    if (dirsSeen >= LISTING_MAX_DIRS || paths.length >= LISTING_MAX_FILES)
+    if (dirsSeen >= LISTING_MAX_DIRS || paths.length >= LISTING_MAX_FILES) {
+      complete = false;
       return;
+    }
     dirsSeen += 1;
     let html: string;
     try {
       const res = await fetch(
         rec.base + rel.split("/").map(encodeURIComponent).join("/"),
       );
-      if (!res.ok) return;
+      if (!res.ok) {
+        complete = false;
+        return;
+      }
       html = await res.text();
     } catch {
+      complete = false;
       return; // no CORS / offline / no listing
     }
     const subdirs: string[] = [];
     for (const e of parseDirectoryListing(html)) {
       if (e.dir) {
         if (depth < LISTING_MAX_DEPTH) subdirs.push(rel + e.name);
+        else complete = false;
       } else {
         paths.push(rel + e.name);
       }
@@ -476,8 +543,12 @@ async function loadListingIndex(rec: RemoteCharacter): Promise<void> {
   await walk("", 0);
   if (paths.length === 0) return;
   paths.forEach((p) => idx.set(p.toLowerCase(), p));
+  setAuthoritativeIndex(rec.name, paths, complete, true);
   try {
-    localStorage.setItem(cacheKey, JSON.stringify({ base: rec.base, paths }));
+    localStorage.setItem(
+      cacheKey,
+      JSON.stringify({ base: rec.base, paths, complete }),
+    );
   } catch {
     /* cache is optional */
   }
