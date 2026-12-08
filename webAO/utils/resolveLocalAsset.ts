@@ -232,7 +232,18 @@ export function getRemoteUrlVariants(
   if (!parsed) return [];
   const remote = getRemoteCharacter(parsed.charactername);
   if (!remote) return [];
-  return caseVariants(parsed.filename.split("?")[0]).map((path) => ({
+  const wanted = parsed.filename.split("?")[0];
+  const indexed = lookupRemotePath(parsed.charactername, wanted);
+  // getRemoteUrl already tried the indexed (real-case) spelling; the plain
+  // lowercase one is the next best guess for CDNs with lowercase files.
+  const candidates = Array.from(
+    new Set(
+      indexed && indexed !== wanted
+        ? [wanted, ...caseVariants(indexed), ...caseVariants(wanted)]
+        : caseVariants(wanted),
+    ),
+  ).filter((c) => c !== indexed);
+  return candidates.map((path) => ({
     name: parsed.charactername,
     path,
     url: `${remote.base}${path.split("/").map(encodeURIComponent).join("/")}`,
