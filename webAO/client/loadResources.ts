@@ -11,6 +11,7 @@ import {
 import { showname_click } from "../dom/showNameClick";
 import { changeBlipVolume } from "../dom/changeBlipVolume";
 import { reloadTheme } from "../dom/reloadTheme";
+import { initCustomTheme } from "./customTheme";
 import { switchAspectRatio } from "../dom/switchAspectRatio";
 const version = process.env.npm_package_version;
 
@@ -55,6 +56,7 @@ export const loadResources = () => {
     document.querySelector(`#client_chatboxselect [value="${storedChatbox}"]`)
   )).selected = true;
   setChatbox(storedChatbox);
+  initCustomTheme();
 
   (<HTMLInputElement>document.getElementById("client_mvolume")).value =
     localStorage.getItem("musicVolume") || "1";
