@@ -87,6 +87,7 @@ module.exports = {
       patterns: [
         { from: path.resolve(__dirname, "webAO", "styles"), to: "styles" },
         { from: path.resolve(__dirname, "static") },
+        { from: path.resolve(__dirname, "public", "files.html") },
         { 
           from: path.resolve(__dirname, "webAO", "golden"), 
           to: "golden",
