@@ -38,6 +38,8 @@ dialog audio{width:100%}
 #status{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#000;border:1px solid #888;padding:4px 12px}
 #status:empty{display:none}
 </style>
+<!-- Filled from the theme editor's saved CSS; after every other style so it wins the cascade -->
+<style id="custom_theme_css"></style>
 <div id="client_menu">
   <nav id="crumbs"></nav>
   <input id="q" type="search" placeholder="Search" aria-label="Search this folder">
@@ -57,8 +59,15 @@ dialog audio{width:100%}
 const $ = id => document.getElementById(id);
 // Follow the menu theme chosen in the client, also when it changes in the other tab.
 const theme = () => $("client_theme").href = `styles/${localStorage.getItem("theme") || "default"}.css`;
-addEventListener("storage", theme);
+// Same for the custom theme made in theme-editor.html (stored CSS + on/off flag).
+const custom = () => {
+  let css = "";
+  try { if (localStorage.getItem("webao_custom_enabled") === "1") css = localStorage.getItem("webao_custom_css") || ""; } catch (e) {}
+  $("custom_theme_css").textContent = css;
+};
+addEventListener("storage", () => { theme(); custom(); });
 theme();
+custom();
 const ROOTS = ["characters","background","sounds","evidence"];
 const MIME = {png:"image/png",apng:"image/apng",gif:"image/gif",webp:"image/webp",jpg:"image/jpeg",jpeg:"image/jpeg",opus:"audio/ogg",ogg:"audio/ogg",mp3:"audio/mpeg",wav:"audio/wav",ini:"text/plain",json:"application/json",txt:"text/plain"};
 const mime = p => MIME[p.split(".").pop()] || "application/octet-stream";
