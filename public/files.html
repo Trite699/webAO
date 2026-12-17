@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local base files</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<link rel="stylesheet" href="styles/client.css">
+<link rel="stylesheet" id="client_theme" href="styles/default.css">
+<style>
+/* Colours and fonts come from the client's theme; this is only layout, plus the client's dark panel. */
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#222;color:#fff}
+body{min-height:100vh}
+#client_menu{position:static;display:flex;flex-wrap:wrap;gap:4px;align-items:center;width:auto;height:auto;padding:6px}
+#client_menu nav{display:flex;flex-wrap:wrap;gap:2px;margin-right:auto}
+input,textarea{font:inherit;background:#111;color:#fff;border:1px solid #555;padding:2px 6px}
+button{font-family:inherit}
+main{padding:8px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.tile{position:relative}
+.tile>button{width:100%;background:#333;color:#fff;border:2px solid #555;padding:4px;cursor:pointer;overflow-wrap:anywhere}
+.tile>button:hover{border-color:#ffd081}
+.tile .more{position:absolute;top:2px;right:2px;width:auto;padding:0 6px}
+.art{height:70px;display:grid;place-items:center;font-size:36px}
+.art img{max-width:100%;max-height:70px;object-fit:contain}
+.empty{grid-column:1/-1;text-align:center;color:#aaa;padding:48px 10px}
+body.drag main{outline:2px dashed #ffd081;outline-offset:-4px}
+dialog{width:min(640px,94vw);background:#222;color:#fff;border:2px ridge #fff;padding:12px}
+dialog::backdrop{background:#000a}
+dialog h2{margin-top:0;font-size:1.1em;overflow-wrap:anywhere}
+dialog img{max-width:100%;max-height:55vh;display:block;margin:auto}
+dialog textarea{width:100%;height:50vh;font-family:monospace}
+dialog audio{width:100%}
+.row{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+#status{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#000;border:1px solid #888;padding:4px 12px}
+#status:empty{display:none}
+</style>
+<div id="client_menu">
+  <nav id="crumbs"></nav>
+  <input id="q" type="search" placeholder="Search" aria-label="Search this folder">
+  <button class="client_button hover_button" id="up">Upload files or zip</button>
+  <button class="client_button hover_button" id="upDir">Upload folder</button>
+  <button class="client_button hover_button" id="zip">Download as zip</button>
+  <input type="file" id="files" multiple hidden>
+  <input type="file" id="dir" webkitdirectory hidden>
+</div>
+<main>
+  <div id="grid"></div>
+</main>
+<dialog id="dlg"></dialog>
+<div id="status" role="status"></div>
+<script>
+const $ = id => document.getElementById(id);
+// Follow the menu theme chosen in the client, also when it changes in the other tab.
+const theme = () => $("client_theme").href = `styles/${localStorage.getItem("theme") || "default"}.css`;
+addEventListener("storage", theme);
+theme();
+const ROOTS = ["characters","background","sounds","evidence"];
+const MIME = {png:"image/png",apng:"image/apng",gif:"image/gif",webp:"image/webp",jpg:"image/jpeg",jpeg:"image/jpeg",opus:"audio/ogg",ogg:"audio/ogg",mp3:"audio/mpeg",wav:"audio/wav",ini:"text/plain",json:"application/json",txt:"text/plain"};
+const mime = p => MIME[p.split(".").pop()] || "application/octet-stream";
+const channel = new BroadcastChannel("webao_files");
+let cwd = "", files = new Map(), records = new Map(), urls = [];
+
+const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const say = (text) => { $("status").textContent = text; clearTimeout(say.t); say.t = setTimeout(() => $("status").textContent = "", 5000); };
+const guard = fn => async (...a) => { try { await fn(...a); } catch (e) { say("Couldn't do that: " + e.message); } };
+
+const db = new Promise((res, rej) => {
+  const r = indexedDB.open("webao_local_characters", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("characters", {keyPath: "name"});
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+
+// Flatten the game's records into one path -> Blob map.
+async function load() {
+  const d = await db;
+  const all = await new Promise((res, rej) => {
+    const r = d.transaction("characters").objectStore("characters").getAll();
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  records = new Map(all.map(r => [r.name, r]));
+  files = new Map();
+  for (const r of all) {
+    const prefix = r.name === "__base__" ? "" : `characters/${r.name}/`;
+    for (const [p, b] of Object.entries(r.files)) files.set(prefix + p, b);
+    if (r.iniText) files.set(prefix + "char.ini", new Blob([r.iniText], {type: "text/plain"}));
+  }
+}
+
+// Regroup the map into records and write only the ones that changed.
+async function save(changed) {
+  const names = new Set([...changed].map(p => p.startsWith("characters/") ? p.split("/")[1] : "__base__"));
+  const next = [];
+  for (const name of names) {
+    const prefix = name === "__base__" ? "" : `characters/${name}/`;
+    const rec = {name, displayName: records.get(name)?.displayName || (name === "__base__" ? "Local Base Assets" : name), iniText: "", files: {}};
+    for (const [p, b] of files) {
+      if (!p.startsWith(prefix) || (!prefix && p.startsWith("characters/"))) continue;
+      const rel = p.slice(prefix.length);
+      if (prefix && rel === "char.ini") rec.iniText = await b.text();
+      else rec.files[rel] = b;
+    }
+    next.push(rec);
+  }
+  const tx = (await db).transaction("characters", "readwrite");
+  const store = tx.objectStore("characters");
+  for (const r of next) r.iniText || Object.keys(r.files).length ? store.put(r) : store.delete(r.name);
+  await new Promise((res, rej) => { tx.oncomplete = res; tx.onabort = () => rej(tx.error); });
+  channel.postMessage("changed");
+  await load(); render();
+}
+
+const valid = p => { const s = p.split("/"); return ROOTS.includes(s[0]) && s.length > (s[0] === "characters" ? 2 : 1) && !s.some(x => !x || x === ".."); };
+
+async function add(list) { // list: [path, Blob]
+  const expanded = [];
+  for (const [path, blob] of list) {
+    if (!path.toLowerCase().endsWith(".zip")) { expanded.push([path, blob]); continue; }
+    const z = await JSZip.loadAsync(blob);
+    for (const f of Object.values(z.files))
+      if (!f.dir && !f.name.startsWith("__MACOSX/")) expanded.push([f.name.replace(/\\/g, "/"), await f.async("blob")]);
+  }
+  const iniDirs = expanded.map(([p]) => p.toLowerCase()).filter(p => p.endsWith("/char.ini")).map(p => p.slice(0, -8));
+  const out = new Map(); let skipped = 0;
+  for (const [raw, blob] of expanded) {
+    let p = raw.toLowerCase();
+    if (cwd) p = cwd + p;
+    const found = p.match(/(?:^|\/)((?:characters|background|sounds|evidence)\/.+)$/);
+    if (found) p = found[1];
+    else {
+      const dir = iniDirs.find(d => raw.toLowerCase().startsWith(d));
+      if (dir) p = `characters/${dir.split("/").at(-2)}/${raw.toLowerCase().slice(dir.length)}`;
+    }
+    valid(p) ? out.set(p, new Blob([blob], {type: mime(p)})) : skipped++;
+  }
+  const clashes = [...out.keys()].filter(p => files.has(p)).length;
+  if (clashes && !confirm(`Replace ${clashes} existing file(s)?`)) return;
+  out.forEach((b, p) => files.set(p, b));
+  if (out.size) await save(out.keys());
+  say(`Added ${out.size} file(s)` + (skipped ? `, skipped ${skipped}. Open a character or asset folder first.` : ""));
+}
+
+const under = path => [...files.keys()].filter(p => path.endsWith("/") ? p.startsWith(path) : p === path);
+
+async function download(path) {
+  let blob = files.get(path), name = path.split("/").filter(Boolean).pop() || "base";
+  if (!blob) {
+    const z = new JSZip();
+    under(path).concat(path ? [] : [...files.keys()]).forEach(p => z.file(p.slice(path.length), files.get(p)));
+    blob = await z.generateAsync({type: "blob"}); name += ".zip";
+  }
+  const a = h("a", {href: URL.createObjectURL(blob), download: name}); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+async function details(path) {
+  const dlg = $("dlg"), blob = files.get(path), type = mime(path), kids = [h("h2", {textContent: path})];
+  let url;
+  if (blob && /^(image|audio)/.test(type)) {
+    url = URL.createObjectURL(blob);
+    kids.push(h(type[0] === "i" ? "img" : "audio", {src: url, controls: true, alt: path}));
+  }
+  const text = blob && /text|json/.test(type) ? h("textarea", {value: await blob.text()}) : "";
+  const act = (label, fn, cls = "") => h("button", {textContent: label, className: "client_button hover_button " + cls, onclick: guard(fn)});
+  const row = h("div", {className: "row"},
+    act("Download", () => download(path)),
+    act("Rename or move", async () => {
+      const old = path.replace(/\/$/, "");
+      let to = prompt("New path", old)?.trim().toLowerCase().replace(/^\/+|\/+$/g, "");
+      if (!to || to === old) return;
+      if (path.endsWith("/")) to += "/";
+      const src = under(path), dest = src.map(p => to + p.slice(path.length));
+      if (!dest.every(valid)) throw new Error("files must stay inside characters/<name>/, background/, sounds/ or evidence/.");
+      if (dest.some(p => files.has(p))) throw new Error("something already uses that name.");
+      const data = src.map(p => files.get(p));
+      src.forEach(p => files.delete(p));
+      dest.forEach((p, i) => files.set(p, data[i]));
+      dlg.close(); await save([...src, ...dest]);
+    }),
+    act("Delete", async () => {
+      const gone = under(path);
+      if (!confirm(`Delete ${gone.length} file(s) from ${path}?`)) return;
+      gone.forEach(p => files.delete(p));
+      dlg.close(); await save(gone);
+    }),
+    act("Close", () => dlg.close()));
+  if (text) row.prepend(act("Save changes", async () => {
+    files.set(path, new Blob([text.value], {type}));
+    dlg.close(); await save([path]); say("Changes saved");
+  }));
+  dlg.onclose = () => url && URL.revokeObjectURL(url);
+  dlg.replaceChildren(...kids, text, row);
+  dlg.showModal();
+}
+
+function render() {
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  const go = p => () => { cwd = p; $("q").value = ""; render(); };
+  const crumbs = [h("button", {className: "client_button", textContent: "All files", onclick: go("")})];
+  cwd.split("/").filter(Boolean).forEach((s, i, a) => crumbs.push(" / ", h("button", {className: "client_button", textContent: s, onclick: go(a.slice(0, i + 1).join("/") + "/")})));
+  $("crumbs").replaceChildren(...crumbs);
+  const names = new Set(cwd ? [] : ROOTS.map(r => r + "/"));
+  for (const p of files.keys()) if (p.startsWith(cwd)) {
+    const [head, ...rest] = p.slice(cwd.length).split("/");
+    names.add(rest.length ? head + "/" : head);
+  }
+  const q = $("q").value.toLowerCase();
+  const tiles = [...names].filter(n => n.includes(q))
+    .sort((a, b) => b.endsWith("/") - a.endsWith("/") || a.localeCompare(b))
+    .map(name => {
+      const path = cwd + name, dir = name.endsWith("/");
+      let art = dir ? "📁" : mime(name).startsWith("audio") ? "🎵" : "📄";
+      const icon = dir ? files.get(path + "char_icon.png") : mime(name).startsWith("image") ? files.get(path) : null;
+      if (icon) { art = h("img", {src: URL.createObjectURL(icon), alt: "", loading: "lazy"}); urls.push(art.src); }
+      const open = h("button", {onclick: guard(dir ? go(path) : () => details(path))}, h("div", {className: "art"}, art), name.replace(/\/$/, ""));
+      const more = dir && cwd ? h("button", {className: "more", textContent: "⋯", ariaLabel: "Options for " + name, onclick: guard(() => details(path))}) : "";
+      return h("div", {className: "tile"}, open, more);
+    });
+  $("grid").replaceChildren(...(tiles.length ? tiles : [h("div", {className: "empty", textContent: q ? "Nothing matches that search." : "This folder is empty. Drop files or a zip here."})]));
+}
+
+$("up").onclick = () => $("files").click();
+$("upDir").onclick = () => $("dir").click();
+for (const id of ["files", "dir"]) $(id).onchange = guard(async e => {
+  const list = [...e.target.files].map(f => [f.webkitRelativePath || f.name, f]);
+  e.target.value = ""; await add(list);
+});
+$("zip").onclick = guard(() => download(cwd));
+$("q").oninput = render;
+document.ondragover = e => { e.preventDefault(); document.body.classList.add("drag"); };
+document.ondragleave = e => { if (!e.relatedTarget) document.body.classList.remove("drag"); };
+document.ondrop = guard(async e => {
+  e.preventDefault(); document.body.classList.remove("drag");
+  await add([...e.dataTransfer.files].map(f => [f.name, f]));
+});
+channel.onmessage = guard(async () => { await load(); render(); });
+navigator.storage?.persist?.();
+guard(async () => { await load(); render(); })();
+</script>
+</html>
