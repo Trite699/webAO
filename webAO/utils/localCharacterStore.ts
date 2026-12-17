@@ -127,3 +127,13 @@ export function getLocalCharacterSync(
 ): LocalCharacterRecord | undefined {
   return memoryCache.get(name.toLowerCase());
 }
+
+// files.html edits the same database from another tab: reload the cache.
+if (typeof BroadcastChannel !== "undefined") {
+  new BroadcastChannel("webao_files").onmessage = async () => {
+    initPromise = null;
+    storeVersion++;
+    await initLocalCharacterStore();
+    window.renderLocalCharacterList?.();
+  };
+}
