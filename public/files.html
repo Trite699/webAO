@@ -25,11 +25,14 @@ main{padding:8px}
 .art img{max-width:100%;max-height:70px;object-fit:contain}
 .empty{grid-column:1/-1;text-align:center;color:#aaa;padding:48px 10px}
 body.drag main{outline:2px dashed #ffd081;outline-offset:-4px}
-dialog{width:min(640px,94vw);background:#222;color:#fff;border:2px ridge #fff;padding:12px}
+dialog{width:min(640px,94vw);max-height:92vh;overflow:auto;background:#222;color:#fff;border:2px ridge #fff;padding:12px}
 dialog::backdrop{background:#000a}
 dialog h2{margin-top:0;font-size:1.1em;overflow-wrap:anywhere}
 dialog img{max-width:100%;max-height:55vh;display:block;margin:auto}
-dialog textarea{width:100%;height:50vh;font-family:monospace}
+dialog textarea{width:100%;height:40vh;font-family:monospace}
+.props{width:100%;border-collapse:collapse;margin-top:10px}
+.props td{padding:3px 6px;border-top:1px solid #444;vertical-align:top;overflow-wrap:anywhere}
+.props td:first-child{color:#aaa;white-space:nowrap;width:1%}
 dialog audio{width:100%}
 .row{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
 #status{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#000;border:1px solid #888;padding:4px 12px}
@@ -40,6 +43,7 @@ dialog audio{width:100%}
   <input id="q" type="search" placeholder="Search" aria-label="Search this folder">
   <button class="client_button hover_button" id="up">Upload files or zip</button>
   <button class="client_button hover_button" id="upDir">Upload folder</button>
+  <button class="client_button hover_button" id="mk">New folder</button>
   <button class="client_button hover_button" id="zip">Download as zip</button>
   <input type="file" id="files" multiple hidden>
   <input type="file" id="dir" webkitdirectory hidden>
@@ -118,7 +122,7 @@ async function add(list) { // list: [path, Blob]
     if (!path.toLowerCase().endsWith(".zip")) { expanded.push([path, blob]); continue; }
     const z = await JSZip.loadAsync(blob);
     for (const f of Object.values(z.files))
-      if (!f.dir && !f.name.startsWith("__MACOSX/")) expanded.push([f.name.replace(/\\/g, "/"), await f.async("blob")]);
+      if (!f.dir && !f.name.startsWith("__MACOSX/")) expanded.push([f.name.replace(/\\/g, "/"), new File([await f.async("blob")], "x", {lastModified: f.date ? +f.date : Date.now()})]);
   }
   const iniDirs = expanded.map(([p]) => p.toLowerCase()).filter(p => p.endsWith("/char.ini")).map(p => p.slice(0, -8));
   const out = new Map(); let skipped = 0;
@@ -131,13 +135,22 @@ async function add(list) { // list: [path, Blob]
       const dir = iniDirs.find(d => raw.toLowerCase().startsWith(d));
       if (dir) p = `characters/${dir.split("/").at(-2)}/${raw.toLowerCase().slice(dir.length)}`;
     }
-    valid(p) ? out.set(p, new Blob([blob], {type: mime(p)})) : skipped++;
+    valid(p) ? out.set(p, new File([blob], p.split("/").pop(), {type: mime(p), lastModified: blob.lastModified || Date.now()})) : skipped++;
   }
   const clashes = [...out.keys()].filter(p => files.has(p)).length;
   if (clashes && !confirm(`Replace ${clashes} existing file(s)?`)) return;
   out.forEach((b, p) => files.set(p, b));
   if (out.size) await save(out.keys());
   say(`Added ${out.size} file(s)` + (skipped ? `, skipped ${skipped}. Open a character or asset folder first.` : ""));
+}
+
+// Read a dropped folder recursively; an empty folder becomes a hidden .keep file so it survives.
+async function walk(entry, base = "") {
+  if (entry.isFile) return [[base + entry.name, await new Promise((res, rej) => entry.file(res, rej))]];
+  const reader = entry.createReader(), out = [], dir = base + entry.name + "/";
+  for (let batch; (batch = await new Promise((res, rej) => reader.readEntries(res, rej))).length;)
+    for (const e of batch) out.push(...await walk(e, dir));
+  return out.length ? out : [[dir + ".keep", new File([], ".keep")]];
 }
 
 const under = path => [...files.keys()].filter(p => path.endsWith("/") ? p.startsWith(path) : p === path);
@@ -153,8 +166,221 @@ async function download(path) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
+/*PARSERS*/
+const asc = (u8, o, n) => String.fromCharCode(...u8.subarray(o, o + n));
+const dvOf = u8 => new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+const fmtSize = n => { const u = ["bytes", "KB", "MB", "GB"]; let i = 0, v = n; while (v >= 1024 && i < 3) { v /= 1024; i++; } return i ? `${v.toFixed(v >= 100 ? 0 : 2)} ${u[i]} (${n.toLocaleString()} bytes)` : `${n} bytes`; };
+const fmtDur = s => s >= 60 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, "0")}` : `${s.toFixed(3)} s`;
+const kbps = bps => `${(Math.round(bps / 100) / 10).toLocaleString()} kbps`;
+
+// ---------- audio: read the real header values instead of guessing ----------
+function wavInfo(u8, size) {
+  if (asc(u8, 0, 4) !== "RIFF" || asc(u8, 8, 4) !== "WAVE") return null;
+  const dv = dvOf(u8); let o = 12, fmt, data;
+  while (o + 8 <= u8.length) {
+    const id = asc(u8, o, 4), len = dv.getUint32(o + 4, true);
+    if (id === "fmt " && o + 24 <= u8.length) {
+      fmt = {tag: dv.getUint16(o + 8, true), ch: dv.getUint16(o + 10, true), rate: dv.getUint32(o + 12, true), byteRate: dv.getUint32(o + 16, true), align: dv.getUint16(o + 20, true), bits: dv.getUint16(o + 22, true)};
+      if (fmt.tag === 0xFFFE && len >= 26 && o + 8 + 26 <= u8.length) fmt.tag = dv.getUint16(o + 8 + 24, true);
+    }
+    if (id === "data") { data = Math.min(len, size - o - 8); break; }
+    o += 8 + len + (len & 1);
+  }
+  if (!fmt) return null;
+  const names = {1: "PCM", 3: "IEEE float", 2: "MS ADPCM", 6: "A-law", 7: "µ-law", 17: "IMA ADPCM", 85: "MPEG Layer 3"};
+  if (data === undefined) data = size - 44;
+  const samples = fmt.align ? data / fmt.align : undefined;
+  return {format: `WAV — ${names[fmt.tag] || "format " + fmt.tag}`, channels: fmt.ch, chName: {1: "mono", 2: "stereo"}[fmt.ch], rate: fmt.rate, bits: fmt.bits || undefined,
+    bitrate: fmt.byteRate * 8, mode: "Constant", samples, duration: samples && fmt.rate ? samples / fmt.rate : undefined};
+}
+
+function oggInfo(head, tail, size) {
+  if (asc(head, 0, 4) !== "OggS") return null;
+  const dv = dvOf(head), p = 27 + head[26];
+  let codec, ch, rate, pre = 0, outRate, nominal;
+  if (head[p] === 1 && asc(head, p + 1, 6) === "vorbis") {
+    codec = "Vorbis"; ch = head[p + 11]; rate = outRate = dv.getUint32(p + 12, true);
+    nominal = dv.getInt32(p + 20, true);
+  } else if (asc(head, p, 8) === "OpusHead") {
+    codec = "Opus"; ch = head[p + 9]; pre = dv.getUint16(p + 10, true); rate = dv.getUint32(p + 12, true); outRate = 48000;
+  } else return {format: "Ogg — unrecognised codec"};
+  let gran; const td = dvOf(tail);
+  for (let i = tail.length - 14; i >= 0; i--)
+    if (tail[i] === 79 && tail[i + 1] === 103 && tail[i + 2] === 103 && tail[i + 3] === 83) {
+      const g = td.getBigUint64(i + 6, true);
+      if (g !== 0xFFFFFFFFFFFFFFFFn) { gran = Number(g); break; }
+    }
+  const samples = gran === undefined ? undefined : Math.max(0, gran - pre), duration = samples === undefined ? undefined : samples / outRate;
+  return {format: `Ogg ${codec}`, channels: ch, chName: {1: "mono", 2: "stereo"}[ch], rate: outRate,
+    note: codec === "Opus" ? ` (Opus always plays back at 48 kHz${rate && rate !== 48000 ? `; original input was ${rate.toLocaleString()} Hz` : ""})` : "",
+    bitrate: duration ? size * 8 / duration : undefined, mode: "Variable (average shown)", nominal: nominal > 0 ? nominal : undefined, samples, duration,
+    encoder: undefined};
+}
+
+const MP3_BR = {
+  "1-1": [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448],
+  "1-2": [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384],
+  "1-3": [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+  "2-1": [0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256],
+  "2-2": [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
+};
+MP3_BR["2-3"] = MP3_BR["2-2"];
+function mp3Info(u8, size, base, hasV1) {
+  let o = 0;
+  while (o + 4 <= u8.length && !(u8[o] === 255 && (u8[o + 1] & 224) === 224 && ((u8[o + 1] >> 3) & 3) !== 1 && ((u8[o + 1] >> 1) & 3) !== 0 && (u8[o + 2] >> 4) !== 15 && ((u8[o + 2] >> 2) & 3) !== 3)) o++;
+  if (o + 4 > u8.length) return null;
+  const dv = dvOf(u8), b1 = u8[o + 1], b2 = u8[o + 2], b3 = u8[o + 3];
+  const ver = [2.5, 0, 2, 1][(b1 >> 3) & 3], layer = 4 - ((b1 >> 1) & 3), v1 = ver === 1;
+  const kb = MP3_BR[`${v1 ? 1 : 2}-${layer}`][b2 >> 4];
+  const rate = ({1: [44100, 48000, 32000], 2: [22050, 24000, 16000], 2.5: [11025, 12000, 8000]})[ver][(b2 >> 2) & 3];
+  const mode = b3 >> 6, ch = mode === 3 ? 1 : 2, spf = layer === 1 ? 384 : layer === 2 ? 1152 : v1 ? 1152 : 576;
+  const off = o + 4 + (v1 ? (ch === 1 ? 17 : 32) : (ch === 1 ? 9 : 17));
+  let frames, vbr = false, encoder;
+  const tag = off + 8 <= u8.length ? asc(u8, off, 4) : "";
+  if (tag === "Xing" || tag === "Info") {
+    vbr = tag === "Xing";
+    if (dv.getUint32(off + 4) & 1) frames = dv.getUint32(off + 8);
+    const enc = asc(u8, off + 120, 9).replace(/[^\x20-\x7e]/g, "").trim();
+    if (/^[A-Za-z]/.test(enc)) encoder = enc;
+  } else if (o + 4 + 32 + 18 <= u8.length && asc(u8, o + 4 + 32, 4) === "VBRI") { vbr = true; frames = dv.getUint32(o + 4 + 32 + 14); }
+  const audioBytes = size - (base + o) - (hasV1 ? 128 : 0);
+  const samples = frames ? frames * spf : (audioBytes * 8 / (kb * 1000)) * rate, duration = samples / rate;
+  return {format: `MP3 — MPEG-${ver} Layer ${["", "I", "II", "III"][layer]}`, channels: ch, chName: ["stereo", "joint stereo", "dual channel", "mono"][mode], rate,
+    bitrate: audioBytes * 8 / duration, mode: vbr ? "Variable (average shown)" : "Constant", nominal: vbr ? undefined : kb * 1000, samples, approx: !frames, duration, encoder};
+}
+
+async function audioInfo(blob) {
+  const rd = async (a, b) => new Uint8Array(await blob.slice(Math.max(0, a), Math.max(0, b)).arrayBuffer());
+  const first = await rd(0, 12), sig = asc(first, 0, 4);
+  if (sig === "RIFF") return wavInfo(await rd(0, 262144), blob.size);
+  if (sig === "OggS") return oggInfo(await rd(0, 4096), await rd(blob.size - 131072, blob.size), blob.size);
+  let base = 0;
+  if (asc(first, 0, 3) === "ID3") base = 10 + (((first[6] & 127) << 21) | ((first[7] & 127) << 14) | ((first[8] & 127) << 7) | (first[9] & 127)) + (first[5] & 16 ? 10 : 0);
+  const v1 = asc(await rd(blob.size - 128, blob.size), 0, 3) === "TAG";
+  return mp3Info(await rd(base, base + 65536), blob.size, base, v1);
+}
+
+function audioRows(i) {
+  const n = v => Math.round(v).toLocaleString();
+  return [
+    ["Format", i.format],
+    ["Duration", i.duration != null ? fmtDur(i.duration) : undefined],
+    ["Sample rate", i.rate ? `${i.rate.toLocaleString()} Hz${i.note || ""}` : undefined],
+    ["Channels", i.channels ? `${i.channels}${i.chName ? ` (${i.chName})` : ""}` : undefined],
+    ["Bit depth", i.bits ? `${i.bits}-bit` : undefined],
+    ["Bitrate", i.bitrate ? kbps(i.bitrate) : undefined],
+    ["Nominal bitrate", i.nominal ? kbps(i.nominal) : undefined],
+    ["Bitrate mode", i.mode],
+    ["Total samples", i.samples != null ? `${i.approx ? "≈ " : ""}${n(i.samples)} per channel` + (i.channels > 1 ? ` (${i.approx ? "≈ " : ""}${n(i.samples * i.channels)} in total)` : "") : undefined],
+    ["Encoder", i.encoder],
+  ];
+}
+
+// ---------- images: animation info for PNG/APNG, GIF and WebP ----------
+function pngInfo(u8) {
+  if (asc(u8, 1, 3) !== "PNG") return null;
+  const dv = dvOf(u8); let o = 8, frames = 1, plays = 1, ms = 0;
+  while (o + 12 <= u8.length) {
+    const len = dv.getUint32(o), id = asc(u8, o + 4, 4);
+    if (id === "acTL") { frames = dv.getUint32(o + 8); plays = dv.getUint32(o + 12); }
+    else if (id === "fcTL") ms += dv.getUint16(o + 28) / (dv.getUint16(o + 30) || 100) * 1000;
+    o += 12 + len;
+  }
+  return {w: dv.getUint32(16), h: dv.getUint32(20), frames, ms, plays,
+    rows: [["Format", frames > 1 ? "APNG (animated PNG)" : "PNG"], ["Bit depth", `${u8[24]} bits per channel`], ["Color type", {0: "Grayscale", 2: "RGB", 3: "Indexed", 4: "Grayscale + alpha", 6: "RGBA"}[u8[25]] || u8[25]], ["Interlaced", u8[28] ? "Yes" : "No"]]};
+}
+
+function gifInfo(u8) {
+  if (asc(u8, 0, 3) !== "GIF") return null;
+  const dv = dvOf(u8); let p = 13, frames = 0, cs = 0, plays = 1;
+  if (u8[10] & 128) p += 3 * (2 << (u8[10] & 7));
+  while (p < u8.length) {
+    const t = u8[p++];
+    if (t === 0x21) {
+      const label = u8[p++];
+      if (label === 0xF9) cs += u8[p + 2] | (u8[p + 3] << 8);
+      if (label === 0xFF && asc(u8, p + 1, 11) === "NETSCAPE2.0" && u8[p + 12] === 3) plays = u8[p + 14] | (u8[p + 15] << 8);
+      while (u8[p]) p += u8[p] + 1; p++;
+    } else if (t === 0x2C) {
+      frames++; const f = u8[p + 8]; p += 9; if (f & 128) p += 3 * (2 << (f & 7));
+      p++; while (u8[p]) p += u8[p] + 1; p++;
+    } else break;
+  }
+  return {w: dv.getUint16(6, true), h: dv.getUint16(8, true), frames, ms: cs * 10, plays,
+    rows: [["Format", `GIF (${asc(u8, 0, 6)})`], ["Colors", u8[10] & 128 ? `${2 << (u8[10] & 7)} (global palette)` : "Local palettes"]]};
+}
+
+function webpInfo(u8) {
+  if (asc(u8, 0, 4) !== "RIFF" || asc(u8, 8, 4) !== "WEBP") return null;
+  const dv = dvOf(u8); let o = 12, frames = 0, ms = 0, plays = 1, w, h, alpha, comp;
+  while (o + 8 <= u8.length) {
+    const id = asc(u8, o + 0, 4), len = dv.getUint32(o + 4, true), d = o + 8;
+    if (id === "VP8X") { alpha = !!(u8[d] & 16); w = 1 + (u8[d + 4] | (u8[d + 5] << 8) | (u8[d + 6] << 16)); h = 1 + (u8[d + 7] | (u8[d + 8] << 8) | (u8[d + 9] << 16)); }
+    else if (id === "ANIM") plays = dv.getUint16(d + 4, true);
+    else if (id === "ANMF") { frames++; ms += u8[d + 12] | (u8[d + 13] << 8) | (u8[d + 14] << 16); }
+    else if (id === "VP8 ") comp = comp || "Lossy";
+    else if (id === "VP8L") comp = comp || "Lossless";
+    o += 8 + len + (len & 1);
+  }
+  return {w, h, frames: frames || 1, ms, plays,
+    rows: [["Format", frames ? "WebP (animated)" : "WebP"], ["Compression", comp], ["Alpha channel", alpha === undefined ? undefined : alpha ? "Yes" : "No"]]};
+}
+
+const imgExtra = (ext, u8) => ({png: pngInfo, apng: pngInfo, gif: gifInfo, webp: webpInfo})[ext]?.(u8) || null;
+/*END PARSERS*/
+
+async function fillProps(path, props, alive) {
+  const isDir = path.endsWith("/"), name = path.replace(/\/$/, "").split("/").pop() || "All files";
+  const put = (k, v) => { if (alive() && v !== undefined && v !== null && v !== "") props.append(h("tr", {}, h("td", {textContent: k}), h("td", {textContent: String(v)}))); };
+  const when = ms => ms ? new Date(ms).toLocaleString() : "Unknown (not recorded)";
+  put("Name", name);
+  put("Location", path.slice(0, path.length - name.length - (isDir ? 1 : 0)) || "/");
+  if (isDir) {
+    const list = under(path), real = list.filter(p => !p.endsWith("/.keep")), dirs = new Set();
+    for (const p of list) { const parts = p.slice(path.length).split("/"); parts.pop(); parts.forEach((_, i) => dirs.add(parts.slice(0, i + 1).join("/"))); }
+    put("Total files", real.length.toLocaleString());
+    put("Files directly inside", real.filter(p => !p.slice(path.length).includes("/")).length.toLocaleString());
+    put("Subfolders (all levels)", dirs.size.toLocaleString());
+    put("Total size", fmtSize(real.reduce((n, p) => n + files.get(p).size, 0)));
+    put("Newest file modified", when(Math.max(0, ...real.map(p => files.get(p).lastModified || 0))));
+    return;
+  }
+  const blob = files.get(path); if (!blob) return;
+  const ext = name.includes(".") ? name.split(".").pop().toLowerCase() : "", type = mime(path);
+  put("Type", `${ext ? ext.toUpperCase() + " file" : "File"} (${blob.type || type})`);
+  put("Size", fmtSize(blob.size));
+  put("Last modified", when(blob.lastModified));
+  if (type.startsWith("image")) {
+    const url = URL.createObjectURL(blob);
+    const img = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = url; });
+    URL.revokeObjectURL(url);
+    const x = blob.size < 50e6 ? imgExtra(ext, new Uint8Array(await blob.arrayBuffer())) : null;
+    const w = img?.naturalWidth || x?.w, hgt = img?.naturalHeight || x?.h;
+    if (w) put("Image size", `${w} × ${hgt} px`);
+    x?.rows.forEach(([k, v]) => put(k, v));
+    if (x) {
+      put("Animated", x.frames > 1 ? `Yes — ${x.frames} frames` : "No");
+      if (x.frames > 1) { put("Animation length", fmtDur(x.ms / 1000)); put("Loops", x.plays === 0 ? "Forever" : x.plays); }
+    }
+  } else if (type.startsWith("audio")) {
+    let info = null;
+    try { info = await audioInfo(blob); } catch (e) { /* fall through to the browser's own reading */ }
+    if (info) audioRows(info).forEach(([k, v]) => put(k, v));
+    else {
+      const url = URL.createObjectURL(blob);
+      const dur = await new Promise(res => { const a = new Audio(); a.onloadedmetadata = () => res(a.duration); a.onerror = () => res(null); a.src = url; });
+      URL.revokeObjectURL(url);
+      put("Duration", dur && isFinite(dur) ? fmtDur(dur) : "Couldn't read this audio file");
+    }
+  } else if (/text|json/.test(type)) {
+    const t = await blob.text();
+    put("Lines", (t ? t.split(/\r\n|\r|\n/).length : 0).toLocaleString());
+    put("Characters", t.length.toLocaleString());
+  }
+}
+
 async function details(path) {
-  const dlg = $("dlg"), blob = files.get(path), type = mime(path), kids = [h("h2", {textContent: path})];
+  const dlg = $("dlg"), blob = files.get(path), type = mime(path), kids = [h("h2", {textContent: path})], props = h("table", {className: "props"});
   let url;
   if (blob && /^(image|audio)/.test(type)) {
     url = URL.createObjectURL(blob);
@@ -178,19 +404,21 @@ async function details(path) {
       dlg.close(); await save([...src, ...dest]);
     }),
     act("Delete", async () => {
-      const gone = under(path);
-      if (!confirm(`Delete ${gone.length} file(s) from ${path}?`)) return;
+      const gone = under(path), n = gone.filter(p => !p.endsWith("/.keep")).length;
+      if (!confirm(path.endsWith("/") ? `Delete ${path} and the ${n} file(s) inside it?` : `Delete ${path}?`)) return;
       gone.forEach(p => files.delete(p));
       dlg.close(); await save(gone);
     }),
     act("Close", () => dlg.close()));
   if (text) row.prepend(act("Save changes", async () => {
-    files.set(path, new Blob([text.value], {type}));
+    files.set(path, new File([text.value], path.split("/").pop(), {type, lastModified: Date.now()}));
     dlg.close(); await save([path]); say("Changes saved");
   }));
   dlg.onclose = () => url && URL.revokeObjectURL(url);
-  dlg.replaceChildren(...kids, text, row);
+  dlg.replaceChildren(...kids, props, text, row);
   dlg.showModal();
+  const token = dlg._t = {};
+  await fillProps(path, props, () => dlg._t === token);
 }
 
 function render() {
@@ -202,7 +430,7 @@ function render() {
   const names = new Set(cwd ? [] : ROOTS.map(r => r + "/"));
   for (const p of files.keys()) if (p.startsWith(cwd)) {
     const [head, ...rest] = p.slice(cwd.length).split("/");
-    names.add(rest.length ? head + "/" : head);
+    if (rest.length) names.add(head + "/"); else if (head !== ".keep") names.add(head);
   }
   const q = $("q").value.toLowerCase();
   const tiles = [...names].filter(n => n.includes(q))
@@ -221,6 +449,17 @@ function render() {
 
 $("up").onclick = () => $("files").click();
 $("upDir").onclick = () => $("dir").click();
+$("mk").onclick = guard(async () => {
+  if (!cwd) throw new Error("open characters, background, sounds or evidence first.");
+  const name = prompt("New folder name", "")?.trim().toLowerCase().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  if (!name) return;
+  const dir = cwd + name + "/", keep = dir + ".keep";
+  if (!valid(keep)) throw new Error("that name isn't allowed here.");
+  if (under(dir).length) throw new Error("that folder already exists.");
+  files.set(keep, new File([], ".keep", {lastModified: Date.now()}));
+  await save([keep]);
+  cwd = dir; $("q").value = ""; render(); say(`Created ${dir}`);
+});
 for (const id of ["files", "dir"]) $(id).onchange = guard(async e => {
   const list = [...e.target.files].map(f => [f.webkitRelativePath || f.name, f]);
   e.target.value = ""; await add(list);
@@ -231,7 +470,8 @@ document.ondragover = e => { e.preventDefault(); document.body.classList.add("dr
 document.ondragleave = e => { if (!e.relatedTarget) document.body.classList.remove("drag"); };
 document.ondrop = guard(async e => {
   e.preventDefault(); document.body.classList.remove("drag");
-  await add([...e.dataTransfer.files].map(f => [f.name, f]));
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean); // must be read before any await
+  await add(entries.length ? (await Promise.all(entries.map(en => walk(en)))).flat() : [...e.dataTransfer.files].map(f => [f.name, f]));
 });
 channel.onmessage = guard(async () => { await load(); render(); });
 navigator.storage?.persist?.();
