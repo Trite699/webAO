@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>webAO theme customizer</title>
+<link rel="stylesheet" href="styles/default.css">
+<link rel="stylesheet" href="styles/client.css">
+<link rel="stylesheet" href="styles/chatbox/aa.css">
+<style>
+/* Editor chrome = the client's own palette. border-box is applied ONLY to the editor chrome, never to the stage,
+   so the preview behaves like the real client (content-box) and layout bugs show up here too. */
+:root{--pn:#242424;--ln:#555;--tx:#c6c6c6;--br:#7b2900;--hv:#ffd081;--arn:1.3333;color-scheme:dark}
+#bar,#bar *,#side,#side *,#pvopt,#pvopt *,.in,select{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{background:#000;color:var(--tx);font:14px/1.4 sans-serif}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 6px;background:#000;border-bottom:1px solid #333}
+.vt,#stabs{display:flex;flex-wrap:wrap}
+.vt button,#stabs button{background:#1c1c1c;color:#999;border:0;border-right:1px solid #000;padding:7px 14px;cursor:pointer;font:inherit}
+.vt button.on,#stabs button.on{background:var(--pn);color:#fff}
+#bar .sp{margin-left:auto}
+#status{font-size:12px;min-width:80px}
+.wb{margin:1px;padding:2px 15px;cursor:pointer;font:bold 13px sans-serif;color:#fff;background:var(--br);border:1px solid #fff;border-radius:3px;box-shadow:1px 1px inset}
+.wb:hover{border-color:var(--hv)}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin-right:10px;cursor:pointer}
+.in,select{width:100%;background:#ddd;color:#000;border:1px solid var(--ln);padding:3px 6px;font:inherit}
+.in:focus{outline:1px solid var(--hv)}
+#edit{display:grid;grid-template-columns:minmax(320px,1fr) minmax(320px,580px);gap:6px;padding:6px;align-items:start}
+#side{background:var(--pn);min-width:0}
+#form{padding:8px}
+fieldset{margin:0;padding:10px;border:1px solid var(--ln)}
+legend{color:#fff;padding:0 6px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+@media(max-width:480px){.g{grid-template-columns:1fr}}
+.w{grid-column:1/-1}
+.lb{display:block;font-size:12px;margin-bottom:2px}
+.urow{display:flex;gap:6px}
+.cb{display:flex;gap:8px;align-items:center;border:1px solid var(--ln);padding:2px 6px;background:#1a1a1a}
+.cb code{color:#fff;font-size:13px;text-transform:uppercase}
+input[type=color]{width:22px;height:22px;padding:0;border:1px solid #fff;border-radius:3px;background:none}
+.rg{display:grid;grid-template-columns:1fr auto;column-gap:8px;align-items:center}
+.rg .lb{grid-column:1/-1;color:#fff;font-size:13px}
+.rg output{color:#fff;font-size:12px;min-width:34px;text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;height:3px;background:#777;width:100%;margin:8px 0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--br);border:1px solid #fff}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--br);border:1px solid #fff}
+input[type=checkbox],input[type=radio]{accent-color:var(--br)}
+.rd label{display:inline-flex;gap:6px;align-items:center;margin-right:14px}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap}
+textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;background:#1a1a1a;color:#fff}
+/* previews */
+#mini{position:sticky;top:6px}
+@media(max-width:900px){#edit{grid-template-columns:1fr}#mini{order:-1;top:0;z-index:5;background:#000}
+ #mini #stage{max-width:max(300px,calc((40vh - 90px)*var(--arn)));margin:0 auto}}
+#stage{background:var(--pn);overflow:hidden}
+#client_background{background:#2a2a2a}
+#buttons{padding:6px}
+#pvopt{background:var(--pn);margin-top:6px;border:1px solid var(--ln);padding:6px 8px}
+#pvopt summary{cursor:pointer;color:#fff}
+.pvg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px;margin-top:8px;align-items:center}
+.pvg input[type=range]{width:100%}
+/* full preview: portrait (default) + landscape (stage left, panels right) */
+#mob{max-width:760px;margin:0 auto;background:#000}
+#mob.land{max-width:none;display:grid;grid-template-columns:minmax(0,min(62%,calc((100vh - 120px)*var(--arn)))) minmax(260px,1fr);height:calc(100vh - 46px);overflow:hidden}
+#mob.land #mleft,#mob.land #mright{min-height:0;overflow:auto}
+#mob.land #mright{display:flex;flex-direction:column}
+#mob.land .pane{flex:1;overflow:auto;min-height:0}
+.glh{background:#000;border-bottom:1px solid #000}.glh span{display:inline-block;background:var(--pn);color:#fff;padding:3px 14px;font-size:13px}
+#mob .long{display:block;width:100%;box-sizing:border-box;font-size:21px;padding:2px 10px}
+.glt{display:flex;flex-wrap:wrap;background:#000}.glt button{background:#1c1c1c;color:#999;border:0;border-right:1px solid #000;padding:5px 14px;font:inherit;font-size:13px;cursor:pointer}.glt button.on{background:var(--pn);color:#fff}
+.pane{background:var(--pn);padding:8px;text-align:center}
+#pLog,#pOOC{text-align:left}
+#mob #buttons{padding:4px 0}
+#client_log{height:220px;overflow:auto;position:relative}
+#client_ooclog{height:150px;display:block;overflow:auto;padding:4px;text-align:left}
+#client_log p{margin:4px 6px}
+#client_emo{display:flex;flex-wrap:wrap;justify-content:center;margin:6px 0}
+.emote_button{width:40px;height:40px;margin:2px;background:#7b7b7b;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px}
+.emote_button.sel{outline:2px solid var(--hv)}
+.menu_button{display:inline-block;margin:4px;cursor:pointer}
+</style>
+<!-- Deterministic stage geometry (same in editor and full view, independent of client.css sizing) -->
+<style id="pvbase">
+#client_background{position:relative!important;display:block!important;width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:var(--arn)!important;overflow:hidden!important;margin:0!important;padding:0!important}
+#client_gamewindow{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;max-height:none!important;margin:0!important;padding:0!important;overflow:hidden!important}
+</style>
+<style id="live"></style><style id="pvx"></style>
+</head>
+<body>
+<header id="bar">
+  <nav class="vt"><button data-v="edit" class="on">Editor</button><button data-v="full">Full preview</button></nav>
+  <select id="lay" style="width:auto" hidden><option value="auto">Layout: Auto</option><option value="port">Portrait</option><option value="land">Landscape</option></select>
+  <select id="preset" style="width:auto" class="sp"></select>
+  <label class="chk"><input type="checkbox" id="enabled">Use in client</label>
+  <button class="wb" id="apply">Apply</button><button class="wb" id="cancel">Cancel</button><span id="status"></span>
+</header>
+<main id="edit">
+  <div id="side"><nav id="stabs"></nav><div id="form"></div></div>
+  <div id="mini"></div>
+</main>
+<main id="full" hidden>
+  <div id="mob">
+    <div id="mleft">
+      <div class="glh"><span>IC</span></div>
+      <div id="slot1"></div>
+      <input id="client_inputbox" class="long" type="text" placeholder="Say something&hellip;" disabled>
+      <div id="slot2"></div>
+    </div>
+    <div id="mright">
+      <nav class="glt" id="mtabs"><button class="on" data-p="pIC">IC Options</button><button data-p="pMain">Main</button><button data-p="pLog">Log</button><button data-p="pMus">Music</button><button data-p="pPl">Players</button><button data-p="pOOC">OOC</button></nav>
+      <div class="pane" id="pIC">
+        <div id="client_iccontrols">
+          <div id="client_emo"><div class="emote_button sel">1</div><div class="emote_button">2</div><div class="emote_button">3</div><div class="emote_button">4</div><div class="emote_button">5</div><div class="emote_button">6</div><div class="emote_button">7</div><div class="emote_button">8</div></div>
+          <br>
+          <div id="character_options">
+            <div id="emote_options">
+              <div id="slot3"></div>
+              <br>
+              <label>Text Color:</label> <select style="width:auto"><option>White</option><option>Green</option><option>Red</option><option>Orange</option><option>Blue</option></select>
+              <label> SFX: </label><input type="checkbox" checked>
+              <label> Preanimation: </label><input type="checkbox">
+              <div class="ic_overrides"><input class="in" style="width:45%" placeholder="Override SFX&hellip;"> <input class="in" style="width:45%" placeholder="Override blips&hellip;"></div>
+              <br><button class="client_button" id="button_flash">Flash</button>
+            </div>
+            <br>
+            <label>Role:</label> <select style="width:auto"><option>Default</option><option>Defense</option><option>Prosecution</option><option>Judge</option><option>Witness</option></select>
+            <br><br>
+            <button class="client_button hover_button">Change Character</button> <button class="client_button hover_button">Random Character</button>
+            <br><br>
+            <button class="client_button">Pairing</button>
+            <br><br>
+            <label>Custom Showname:</label> <input class="in" style="width:45%"><br>
+            <label>Show others:</label> <input type="checkbox" checked><br><br>
+            <label>Noninterrupting Preanimation:</label> <input type="checkbox">
+          </div>
+          <fieldset style="margin:10px"><legend>Actions</legend>No judge actions available for this role.</fieldset>
+        </div>
+      </div>
+      <div class="pane" id="pMain" hidden>
+        <div id="client_menu"><div id="client_menu_buttons"><div class="hrtext">Main Menu</div>
+          <span class="menu_button active"><b class="menu_icon">&#128205;</b><div class="menu_text">Areas</div></span>
+          <span class="menu_button"><b class="menu_icon">&#128188;</b><div class="menu_text">Evidence</div></span>
+          <span class="menu_button"><b class="menu_icon">&#128295;</b><div class="menu_text">Settings</div></span>
+          <span class="menu_button"><b class="menu_icon">&#10067;</b><div class="menu_text">About</div></span>
+          <span class="menu_button"><b class="menu_icon">&#128680;</b><div class="menu_text" style="color:#ce2727">Call Mod</div></span>
+        </div></div>
+      </div>
+      <div class="pane" id="pLog" hidden><div id="client_log">
+        <div class="hrtext">&#8595; log starts here &#8595;</div>
+        <p><b class="iclog_name text_blue">Phoenix</b><span class="iclog_time">12:01</span><br>Objection! That testimony contradicts exhibit A.</p>
+        <p><b class="iclog_name text_red">Edgeworth</b><span class="iclog_time">12:02</span><br>The defense is grasping at straws, Your Honor.</p>
+        <p><b class="iclog_name text_green">Maya</b><span class="iclog_time">12:03</span><br>Nick, look at the vase!</p></div></div>
+      <div class="pane" id="pMus" hidden><input id="client_musicsearch" class="in" placeholder="Search"><select id="client_musiclist" size="5"><option>Trial.opus</option><option>Cornered.opus</option><option>Pursuit.opus</option></select></div>
+      <div class="pane" id="pPl" hidden><table id="client_playerlist" style="margin:0 auto"><tr><td>Phoenix</td><td>Witness</td></tr><tr><td>Maya</td><td>Defense</td></tr></table></div>
+      <div class="pane" id="pOOC" hidden><div id="client_ooc"><div id="client_ooclog"><b class="text_orange">Phoenix:</b> anyone for a case?<br><b class="text_cyan">Maya:</b> sure, starting soon.</div>
+        <span id="client_oocinput"><input id="OOC_name" class="in" style="width:30%" value="Phoenix"> <input id="client_oocinputbox" class="in" style="width:65%"></span></div></div>
+    </div>
+  </div>
+</main>
+<div id="pvhost" style="max-width:760px;margin:6px auto"></div>
+<div id="stagebox">
+  <div id="stage">
+    <div id="client_background"><div id="client_gamewindow">
+      <div id="client_chatcontainer" style="font-size:12px;opacity:1">
+        <div id="client_chatdecoration"></div>
+        <div id="client_name"><p id="client_inner_name"></p></div>
+        <div id="client_chat"><p id="client_inner_chat"></p><div id="client_chatwaiting">&#9658;</div></div>
+      </div>
+    </div></div>
+    <div id="client_bars">
+      <span id="client_defense_hp" class="health-box"><div class="health-bar"></div></span>
+      <span id="client_prosecutor_hp" class="health-box"><div class="health-bar"></div></span>
+    </div>
+    <div id="buttons">
+      <button class="client_button" id="button_1">Hold it!</button>
+      <button class="client_button" id="button_2">Objection!</button>
+      <button class="client_button" id="button_3">Take That!</button>
+      <button class="client_button" id="button_override_shouts">Override Shouts</button>
+    </div>
+  </div>
+  <details id="pvopt"><summary>Preview options</summary>
+    <div class="pvg">
+      <label class="chk"><input type="checkbox" id="shB" checked>Show Boundaries</label>
+      <label class="chk"><input type="checkbox" id="shN" checked>Show Nameplate</label>
+      <label class="chk"><input type="checkbox" id="shX" checked>Show Next Button</label>
+    </div>
+    <div class="pvg"><div><span class="lb">Viewport ratio</span><select id="pvar"><option value="1.3333">4:3 (default)</option><option value="1.6667">5:3</option><option value="1.7778">16:9 (widescreen)</option></select></div></div>
+    <div class="rd pvg"><span><span class="lb">Color Preview</span>
+      <label><input type="radio" name="cp" value="text_white" checked>Default</label><label><input type="radio" name="cp" value="text_red">Red</label><label><input type="radio" name="cp" value="text_green">Green</label><label><input type="radio" name="cp" value="text_blue">Blue</label></span></div>
+    <div class="pvg">
+      <div><span class="lb">Text Preview</span><input class="in" type="text" id="pvt" value="This is sample text"></div>
+      <div><span class="lb">Nameplate Preview</span><input class="in" type="text" id="pvn" value="Phoenix"></div>
+      <div><span class="lb">Defense</span><input type="range" id="pvd" min="0" max="10" value="8"></div>
+      <div><span class="lb">Prosecutor</span><input type="range" id="pvp" min="0" max="10" value="4"></div>
+      <label class="chk">Backdrop <input type="color" id="pvbg" value="#2a2a2a"></label>
+      <button class="wb" id="pvup">Upload backdrop</button>
+    </div>
+  </details>
+</div>
+<script>
+
+const $=s=>document.querySelector(s),esc=v=>String(v).replace(/"/g,'&quot;');
+const AL=[['left','Left'],['center','Center'],['right','Right'],['justify','Justify']];
+// [key,label,type,default,opts,half]  types: txt url(opts=img|font) sel col rng chk rad
+const T={
+'Dialogue Box':[
+ ['name','Name','txt','My theme'],['dbImage','Image URL (textbox and nameplate as ONE image)','url','','img'],['_ar','','info'],
+ ['dbW','Image Width (% of stage)','rng',100,[10,150,0.1],1],['dbHeight','Image Height (% of stage)','rng',40,[5,100,0.1],1],
+ ['dbX','Left Offset','rng',0,[-50,100,0.1],1],['dbY','Bottom Offset','rng',0,[-50,100,0.1],1],
+ ['dbLock','Keep the image proportions (height follows width, ignores Height)','chk',true],['_rst','Reset image size and position','act'],
+ ['dbRadius','Corner radius (no image)','rng',2,[0,40,1],1],['dbAlpha','Box opacity (no image)','rng',55,[0,100,5],1],
+ ['dbBg','Box color (no image)','col','#000010',0,1],['dbBorder','Border color (no image)','col','#ffffff',0,1],['dbBw','Border width (no image)','rng',2,[0,12,1]]],
+'Text Properties':[
+ ['txFont','Font URL','url','','font'],['txAlign','Text Alignment','sel','left',AL],
+ ['txSize','Font Size','rng',19.2,[8,60,0.1],1],['txLine','Line Height','rng',1,[0.8,2.5,0.05],1],
+ ['txW','Width','rng',99,[20,100,0.1],1],['txH','Height','rng',78,[10,100,0.1],1],
+ ['txTop','Top Position','rng',22,[0,90,0.1],1],['txLeft','Left Position','rng',0.5,[0,80,0.1],1],
+ ['cDef','Default Text','col','#ffffff',0,1],['cRed','Red Text','col','#ff0000',0,1],['cGrn','Green Text','col','#00f700',0,1],['cBlu','Blue Text','col','#6bc6f7',0,1]],
+'Nameplate Properties':[
+ ['nmFont','Font URL','url','','font'],['nmAlign','Text Alignment','sel','center',AL],
+ ['nmW','Width','rng',28,[5,100,0.1],1],['nmH','Height','rng',13,[4,40,0.1],1],
+ ['nmSize','Font Size','rng',9.6,[4,60,0.1]],
+ ['nmTop','Top Position','rng',1,[-20,90,0.1],1],['nmLeft','Left Position','rng',0,[-20,90,0.1],1],
+ ['nmColor','Name color','col','#ffffff',0,1],['nmBg','Plate color (no image)','col','#3c55ff',0,1],['nmAlpha','Plate opacity (no image)','rng',40,[0,100,5],1]],
+'Next Button':[
+ ['nbType','Type','rad','text',[['icon','Icon'],['text','Text'],['invisible','Invisible']]],
+ ['nbImage','Image URL','url','','img'],['nbSize','Icon Size','rng',4,[1,20,0.05],1],['nbAnim','Animation Duration','rng',0.4,[0,2,0.05],1],
+ ['nbTop','Top Position','rng',70,[0,100,0.1],1],['nbLeft','Left Position','rng',93,[0,100,0.1],1]],
+'Client Background':[
+ ['uiMode','Page / panels background (IC options, Main, Log, Music, Players, OOC)','sel','none',[['none','Theme default'],['color','Solid color'],['gradient','Gradient'],['image','Image']]],
+ ['uiColor','Color','col','#1b1b1b',0,1],['uiColor2','Gradient end','col','#3a3a3a',0,1],['uiAngle','Gradient angle','rng',160,[0,360,5],1],['uiDim','Darken','rng',0,[0,80,5],1],
+ ['uiImage','Image URL','url','','img'],['uiFit','Image fit','sel','cover',[['cover','Fill'],['contain','Fit'],['100% 100%','Stretch'],['repeat','Tile']]],
+ ['uiPanel','Panel color (behind each tab\'s content)','col','#242424',0,1],['uiPanelA','Panel opacity (lower it to show the background through)','rng',100,[0,100,5],1],
+ ['uiText','Panel text color','col','#c6c6c6',0,1]],
+'Viewport Background':[
+ ['bgMode','Courtroom','sel','none',[['none','Theme default'],['color','Solid color'],['gradient','Gradient'],['image','Image']]],
+ ['bgColor','Color','col','#1b2a44',0,1],['bgColor2','Gradient end','col','#6a3a8c',0,1],['bgAngle','Gradient angle','rng',160,[0,360,5],1],['bgDim','Darken','rng',0,[0,80,5],1],
+ ['bgImage','Image URL','url','','img'],['bgFit','Image fit','sel','cover',[['cover','Fill'],['contain','Fit'],['100% 100%','Stretch'],['repeat','Tile']]],
+ ['bgHide','Hide the stage image so my background shows','chk',true]],
+'Buttons':[
+ ['btFont','Font URL','url','','font'],['btImage','Image URL','url','','img'],
+ ['btBg','Color','col','#7b2900',0,1],['btText','Text','col','#ffffff',0,1],['btBorder','Border','col','#ffffff',0,1],['btHover','Hover color','col','#9a3a0a',0,1],
+ ['btHoverB','Hover border','col','#ffd081',0,1],['btActive','Pressed color','col','#4a1900',0,1],
+ ['btBw','Border width','rng',1,[0,6,1],1],['btRadius','Corner radius','rng',3,[0,24,1],1],['btSize','Text size','rng',13,[8,22,1],1],
+ ['btPadX','Padding X','rng',15,[2,40,1],1],['btPadY','Padding Y','rng',2,[0,16,1],1],
+ ['btShadow','Shadow','sel','inset',[['none','None'],['inset','Inset'],['drop','Drop'],['glow','Glow']],1],
+ ['btCaps','Uppercase','chk',false],['btShouts','Color the shout buttons separately','chk',false],
+ ['btHold','Hold it','col','#d4a017',0,1],['btObj','Objection','col','#c0392b',0,1],['btTake','Take that','col','#2a6fdb',0,1]],
+'Penalty Bar':[
+ ['hbStyle','Fill style','sel','solid',[['solid','Solid'],['gradient','Gradient'],['striped','Striped'],['segmented','Segmented (10)']]],
+ ['hbDef','Defense fill','col','#169de0',0,1],['hbPro','Prosecutor fill','col','#e01f5f',0,1],['hbTrack','Track','col','#555555',0,1],['hbBorder','Border','col','#aaaaaa',0,1],
+ ['hbWidth','Width','rng',50,[20,50,1],1],['hbHeight','Height','rng',20,[8,48,1],1],['hbBw','Border width','rng',2,[0,8,1],1],['hbRadius','Corner radius','rng',5,[0,24,1],1],
+ ['hbSpeed','Drain speed (s)','rng',1,[0,3,0.1],1],['hbGlow','Glow','chk',false]]
+};
+const PRESETS={
+ 'Classic':{},
+ 'DD & SoJ':{dbImage:'https://file.garden/ZSDZuAh9SRsD-cfP/DD%26SoJ%20Textbox/Main%20Final.png',dbAR:1.7777777777777777,dbLock:true,dbW:100,dbX:0,dbY:0,txSize:8.4,txLine:1,txAlign:'left',txLeft:16.5,txTop:78.2,txW:73.9,txH:26.3,nmLeft:16.2,nmTop:75.8,nmW:19.7,nmH:5.6,nmSize:7.9,nmAlign:'center',nbType:'invisible',hbStyle:'segmented',hbDef:'#00ff00',hbPro:'#e01f5f',hbTrack:'#555555',hbBorder:'#aaaaaa',hbWidth:50,hbHeight:20,hbBw:3,hbRadius:0,hbSpeed:1,hbGlow:false},
+ 'Noir':{bgMode:'gradient',bgColor:'#0d0d0d',bgColor2:'#3a3a3a',dbBg:'#000000',dbAlpha:80,dbBorder:'#bbbbbb',cDef:'#f2f2f2',nmBg:'#111111',nmAlpha:90,btBg:'#1d1d1d',btBorder:'#888888',btHover:'#333333',btHoverB:'#ffffff',btShadow:'none',hbDef:'#dddddd',hbPro:'#777777',hbTrack:'#111111',hbStyle:'segmented'},
+ 'Neon':{bgMode:'gradient',bgColor:'#12002b',bgColor2:'#00394d',dbBg:'#08001a',dbAlpha:70,dbBorder:'#00f0ff',cDef:'#e8fcff',nmBg:'#ff00aa',nmAlpha:70,btBg:'#1a0033',btBorder:'#00f0ff',btShadow:'glow',btHover:'#2d0057',btHoverB:'#ff00aa',hbDef:'#00f0ff',hbPro:'#ff00aa',hbTrack:'#0a0018',hbBorder:'#7a5cff',hbGlow:true,hbStyle:'gradient'},
+ 'Parchment':{bgMode:'gradient',bgColor:'#d8c39a',bgColor2:'#a98a58',dbBg:'#f1e4c3',dbAlpha:92,dbBorder:'#5a3b1a',dbBw:4,cDef:'#2d1a08',nmBg:'#5a3b1a',nmAlpha:95,btBg:'#6b4423',btBorder:'#2d1a08',btHover:'#855832',btShadow:'drop',hbDef:'#3b6e8f',hbPro:'#8f3b3b',hbTrack:'#e6d5ab',hbBorder:'#5a3b1a',hbStyle:'striped'},
+ 'Pastel':{bgMode:'gradient',bgColor:'#ffd6e8',bgColor2:'#c9e4ff',dbBg:'#ffffff',dbAlpha:80,dbBorder:'#ff9ac8',dbBw:3,dbRadius:12,cDef:'#4a3a5c',nmBg:'#ff9ac8',nmAlpha:100,btBg:'#ff9ac8',btRadius:14,btHover:'#ffb3d6',btShadow:'drop',hbDef:'#7ec8ff',hbPro:'#ff8fb5',hbTrack:'#ffffff',hbBorder:'#ffffff',hbRadius:12,hbStyle:'gradient'}
+};
+const D={dbAR:0};for(const g of Object.values(T))for(const f of g)if(f[0][0]!=='_')D[f[0]]=f[3];
+const KEY='webao_custom_theme',DRAFT='webao_custom_draft';
+const ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){}};
+const load=k=>{try{return JSON.parse(ls(k)||'null')}catch(e){return null}};
+let s={...D,...(load(DRAFT)||load(KEY)||{})};
+if(s.hbWidth>50)s.hbWidth=50; // two bars share one row, so each is at most 50%
+$('#enabled').checked=ls('webao_custom_enabled')==='1';
+
+const rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a/100})`};
+// lighten (p>0) / darken (p<0) a #rrggbb color; plain rgb() so no dependency on color-mix support
+const sh=(h,p)=>{const n=parseInt(h.slice(1),16),f=c=>Math.round(p<0?c*(1+p):c+(255-c)*p);return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`};
+const bgp=(m,c1,c2,a,d,im,fit)=>{const dd=d/100,dim=dd?`linear-gradient(rgba(0,0,0,${dd}),rgba(0,0,0,${dd}))`:'',
+ top=m==='gradient'?`linear-gradient(${a}deg,${c1},${c2})`:m==='image'&&im?`url("${im}")`:'',
+ f=m!=='image'?{}:fit==='repeat'?{'background-repeat':'repeat','background-size':'auto'}:{'background-repeat':'no-repeat','background-size':fit,'background-position':'center'};
+ return{'background-color':c1,'background-image':[dim,top].filter(Boolean).join(',')||'none',...f}};
+// root='body' for the real client / export; '#mob' scopes the same rules to the full preview so the editor chrome is untouched
+function gen(s,root='body'){
+ const o=[],h=[];
+ const r=(sel,p)=>{const b=Object.entries(p).filter(([,v])=>v!==''&&v!=null).map(([k,v])=>`${k}:${v}!important`).join(';');if(b)o.push(`${sel}{${b}}`)};
+ const ff=(id,u,fb)=>{if(!u)return'';h.push(`@font-face{font-family:"${id}";src:url("${u}")}`);return`"${id}",${fb||'sans-serif'}`};
+ const cf=ff('WAO-chat',s.txFont,'"Igiari Cyrillic",sans-serif'),nf=ff('WAO-name',s.nmFont),bf=ff('WAO-btn',s.btFont);
+ // background
+ if(s.bgMode!=='none'){
+  const d=s.bgDim/100,dim=d?`linear-gradient(rgba(0,0,0,${d}),rgba(0,0,0,${d}))`:'';
+  const top=s.bgMode==='gradient'?`linear-gradient(${s.bgAngle}deg,${s.bgColor},${s.bgColor2})`:s.bgMode==='image'&&s.bgImage?`url("${s.bgImage}")`:'';
+  const fit=s.bgMode!=='image'?{}:s.bgFit==='repeat'?{'background-repeat':'repeat','background-size':'auto'}:{'background-repeat':'no-repeat','background-size':s.bgFit,'background-position':'center'};
+  r('#client_gamewindow',{'background-color':s.bgColor,'background-image':[dim,top].filter(Boolean).join(',')||'none',...fit});
+  if(s.bgHide)r('#client_court,#client_court_classic,#client_stitch_court',{opacity:0});
+ }
+ // dialogue box
+ const img=s.dbImage?`url("${s.dbImage}")`:'';
+ const lock=img&&s.dbLock&&s.dbAR>0;
+ r('#client_chatcontainer',{position:'absolute',left:s.dbX+'%',right:'auto',bottom:s.dbY+'%',top:'auto',width:s.dbW+'%',height:lock?'auto':s.dbHeight+'%','aspect-ratio':lock?String(s.dbAR):'auto','background-image':img||'none','background-size':'100% 100%','background-repeat':'no-repeat'});
+ r('#client_chat',{position:'absolute',left:s.txLeft+'%',right:'auto',top:s.txTop+'%',bottom:'auto',margin:'0',width:s.txW+'%',height:s.txH+'%','font-size':s.txSize/12+'em','text-align':s.txAlign,'font-family':cf,
+  ...(img?{background:'none',border:'none','box-shadow':'none'}:{'background-color':rgba(s.dbBg,s.dbAlpha),'border-style':s.dbBw?'ridge':'none','border-color':s.dbBorder,'border-width':s.dbBw/10+'em','border-radius':s.dbRadius/10+'em'})});
+ r('#client_inner_chat',{color:s.cDef,'line-height':s.txLine,'font-family':cf});
+ r('.text_white',{color:s.cDef});r('.text_red',{color:s.cRed});r('.text_green',{color:s.cGrn});r('.text_blue',{color:s.cBlu});
+ // nameplate: forced absolute (it was not positioned, so left/top did nothing) and every competing offset is reset
+ const jc={left:'flex-start',center:'center',right:'flex-end',justify:'center'}[s.nmAlign];
+ r('#client_chatcontainer #client_name,#client_name',{position:'absolute',left:s.nmLeft+'%',top:s.nmTop+'%',right:'auto',bottom:'auto',transform:'none',translate:'none',float:'none',margin:'0',width:s.nmW+'%',height:s.nmH+'%','box-sizing':'border-box',display:'flex','align-items':'center','justify-content':jc,padding:'0','font-size':s.nmSize/12+'em','text-align':s.nmAlign,color:s.nmColor,'font-family':nf,
+  ...(img?{background:'none',border:'none','box-shadow':'none'}:{'background-color':rgba(s.nmBg,s.nmAlpha)})});
+ r('#client_inner_name',{color:s.nmColor,'font-family':nf,margin:'0','line-height':'1'});
+ // next button
+ if(s.nbType==='invisible')r('#client_chatwaiting',{display:'none'});
+ else{
+  const ic=s.nbType==='icon'&&s.nbImage;
+  r('#client_chatwaiting',{position:'absolute',left:s.nbLeft+'%',top:s.nbTop+'%',right:'auto',bottom:'auto',animation:s.nbAnim>0?`wao_idle ${s.nbAnim}s linear infinite`:'none',
+   ...(ic?{width:s.nbSize+'%','aspect-ratio':'1',background:`url("${s.nbImage}") center/contain no-repeat`,'font-size':'0'}:{})});
+  if(s.nbAnim>0)o.push('@keyframes wao_idle{0%,100%{transform:translateX(0)}50%{transform:translateX(30%)}}');
+ }
+ // buttons
+ const bs={none:'none',inset:'1px 1px inset rgba(0,0,0,.45)',drop:'0 2px 4px rgba(0,0,0,.5)',glow:`0 0 8px ${s.btBorder}`};
+ r('.client_button',{'background-color':s.btBg,'background-image':s.btImage?`url("${s.btImage}")`:'','background-size':'100% 100%',color:s.btText,'border-style':s.btBw?'solid':'none','border-color':s.btBorder,'border-width':s.btBw+'px','border-radius':s.btRadius+'px','box-shadow':bs[s.btShadow],'font-family':bf,'font-size':s.btSize+'px',padding:`${s.btPadY}px ${s.btPadX}px`,'text-transform':s.btCaps?'uppercase':'none'});
+ r('.client_button:hover',{'background-color':s.btHover,'border-color':s.btHoverB});
+ r('.client_button:active,.client_button.active,.client_button.pressed',{'background-color':s.btActive});
+ if(s.btShouts){r('#button_1',{'background-color':s.btHold});r('#button_2',{'background-color':s.btObj});r('#button_3',{'background-color':s.btTake})}
+ // penalty bars. Fixes: #client_bars is a nowrap flex row; .health-box is block + border-box + overflow hidden
+ // (it is a <span>, so height was ignored, and content-box borders pushed 50%+50% onto two lines);
+ // fills use plain rgb() shades instead of color-mix().
+ const fill=c=>s.hbStyle==='gradient'?`linear-gradient(180deg,${sh(c,.38)},${c})`:s.hbStyle==='striped'?`repeating-linear-gradient(45deg,${c} 0 8px,${sh(c,-.24)} 8px 16px)`:c;
+ r('#client_bars',{display:'flex','flex-wrap':'nowrap','justify-content':'space-between','align-items':'center','box-sizing':'border-box',width:'100%'});
+ r('.health-box',{display:'block',position:'relative','box-sizing':'border-box',flex:'0 0 auto','min-width':'0',margin:'0',padding:'0',overflow:'hidden',width:s.hbWidth+'%',height:s.hbHeight+'px','background-color':s.hbTrack,'border-style':s.hbBw?'solid':'none','border-color':s.hbBorder,'border-width':s.hbBw+'px','border-radius':s.hbRadius+'px','box-shadow':s.hbGlow?`0 0 10px ${s.hbBorder}`:'none'});
+ r('.health-bar',{display:'block','box-sizing':'border-box',height:'100%',margin:'0','border-radius':Math.max(0,s.hbRadius-s.hbBw)+'px',transition:`width ${s.hbSpeed}s linear`});
+ r('#client_defense_hp>.health-bar',{background:fill(s.hbDef)});r('#client_prosecutor_hp>.health-bar',{background:fill(s.hbPro)});
+ if(s.hbStyle==='segmented')o.push(`.health-box::after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 2px),${s.hbTrack} calc(10% - 2px),${s.hbTrack} 10%)}`);
+ // client background: the page (and GoldenLayout area) behind IC options / Main / Log / Music / Players / OOC
+ if(s.uiMode!=='none'){
+  const pv=root!=='body',bgs=pv?'#mob':'body,.lm_goldenlayout',pn=pv?'#mob .pane':'.lm_content';
+  r(bgs,{...bgp(s.uiMode,s.uiColor,s.uiColor2,s.uiAngle,s.uiDim,s.uiImage,s.uiFit),'background-attachment':'fixed',color:s.uiText});
+  r(pn,{background:rgba(s.uiPanel,s.uiPanelA),color:s.uiText});
+  r('#client_iccontrols,#client_menu,#client_ooc,#client_log',{background:'transparent'});
+ }
+ return'/* webAO custom theme */\n'+h.concat(o).join('\n');
+}
+
+const status=t=>$('#status').textContent=t;
+let lastImg;
+function detect(){
+ if(s.dbImage===lastImg)return;lastImg=s.dbImage;
+ if(!s.dbImage){s.dbAR=0;return}
+ const im=new Image();im.onload=()=>{s.dbAR=im.naturalWidth/im.naturalHeight;const o=$('#arOut');if(o)o.textContent=s.dbAR.toFixed(3)+' (width / height)';apply()};
+ im.onerror=()=>{s.dbAR=0;status('Could not load that image URL')};im.src=s.dbImage
+}
+function apply(){
+ detect();$('#live').textContent=gen(s,'#mob');
+ const b=$('#shB').checked;
+ $('#pvx').textContent=(b?'#client_chatcontainer{outline:1px dashed #888}#client_chat{outline:1px solid #ff4d8d}#client_name{outline:1px solid #8a63ff}#client_chatwaiting{outline:1px solid #4d7dff}':'')+
+  ($('#shN').checked?'':'#client_name{visibility:hidden!important}')+($('#shX').checked?'':'#client_chatwaiting{visibility:hidden!important}');
+ const sp=document.createElement('span');sp.className=document.querySelector('input[name=cp]:checked').value;sp.textContent=$('#pvt').value;
+ $('#client_inner_chat').replaceChildren(sp);$('#client_inner_name').textContent=$('#pvn').value;
+ $('#client_defense_hp .health-bar').style.width=$('#pvd').value*10+'%';
+ $('#client_prosecutor_hp .health-bar').style.width=$('#pvp').value*10+'%';
+ const ta=$('#cssout');if(ta)ta.value=gen(s);
+ ls(DRAFT,JSON.stringify(s));status('Unsaved changes');
+}
+function readFile(file,kind,cb){
+ const fr=new FileReader();
+ fr.onload=()=>{if(kind!=='img'||/^image\/(svg\+xml|gif|webp|apng|avif)$/.test(file.type)||/\.(gif|webp|apng|avif)$/i.test(file.name))return cb(fr.result); // canvas re-encoding would flatten animation, so these are kept as-is
+  const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');
+   c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+   cb(file.type==='image/jpeg'?c.toDataURL('image/jpeg',.88):c.toDataURL('image/png'))};im.src=fr.result};
+ fr.readAsDataURL(file)
+}
+let sec=Object.keys(T)[0];
+function row([k,l,t,d,o,half]){
+ const v=s[k],c=half?'':' class="w"',L=`<span class="lb">${l}</span>`;
+ if(t==='txt')return`<div class="w">${L}<input class="in" type="text" data-k="${k}" value="${esc(v)}"></div>`;
+ if(t==='url')return`<div class="w">${L}<div class="urow"><input class="in" type="text" data-k="${k}" value="${esc(v.startsWith('data:')?'(uploaded file)':v)}"><button class="wb" data-up="${k}" data-kind="${o}">Upload</button></div></div>`;
+ if(t==='sel')return`<div${c}>${L}<select data-k="${k}">${o.map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${b}</option>`).join('')}</select></div>`;
+ if(t==='col')return`<div${c}>${L}<label class="cb"><input type="color" data-k="${k}" value="${v}"><code>${v}</code></label></div>`;
+ if(t==='rng')return`<div class="rg${half?'':' w'}">${L}<input type="range" data-k="${k}" min="${o[0]}" max="${o[1]}" step="${o[2]}" value="${v}"><output>${v}</output></div>`;
+ if(t==='chk')return`<label class="chk w"><input type="checkbox" data-k="${k}"${v?' checked':''}>${l}</label>`;
+ if(t==='info')return`<div class="w lb" style="margin-top:-6px">Detected image ratio: <b id="arOut" style="color:#fff">${s.dbAR?s.dbAR.toFixed(3)+' (width / height)':'none'}</b></div>`;
+ if(t==='act')return`<button class="wb w" data-act="${k}">${l}</button>`;
+ if(t==='rad')return`<div class="rd w">${L}${o.map(([a,b])=>`<label><input type="radio" name="${k}" data-k="${k}" value="${a}"${a===v?' checked':''}>${b}</label>`).join('')}</div>`;
+}
+function render(){
+ $('#stabs').innerHTML=[...Object.keys(T),'Share'].map(n=>`<button data-sec="${n}"${n===sec?' class="on"':''}>${n}</button>`).join('');
+ $('#form').innerHTML=sec!=='Share'?`<fieldset><legend>${sec}</legend><div class="g">${T[sec].map(row).join('')}</div></fieldset>`:
+ `<fieldset><legend>Share</legend><div class="g"><textarea class="in w" id="cssout" readonly></textarea><div class="w btnrow"><button class="wb" id="copycss">Copy CSS</button><button class="wb" id="dlcss">Download CSS</button><button class="wb" id="exjson">Export theme</button><button class="wb" id="imjson">Import theme</button><button class="wb" id="reset">Reset all</button></div></div></fieldset>`;
+ const ta=$('#cssout');if(ta)ta.value=gen(s)
+}
+// The client sizes the chat font from the stage; the AO viewport is 256x192, so font = stageHeight*12/192.
+// Same formula in editor and full view because the stage now has the same deterministic aspect box in both.
+const fit=()=>{$('#client_chatcontainer').style.fontSize=$('#client_gamewindow').clientHeight*12/192+'px'};
+const mq=window.matchMedia('(orientation:landscape) and (min-width:700px)');
+function layout(){
+ const v=$('#lay').value,l=v==='land'||(v==='auto'&&mq.matches);
+ $('#mob').classList.toggle('land',l);fit()
+}
+function setView(v){
+ const f=v==='full';
+ $('#edit').hidden=f;$('#full').hidden=!f;$('#lay').hidden=!f;
+ if(f){$('#slot1').append($('#client_background'));$('#slot2').append($('#client_bars'));$('#slot3').append($('#buttons'));$('#pvopt').open=true;$('#pvhost').append($('#pvopt'))}
+ else{for(const id of['client_background','client_bars','buttons'])$('#stage').append($('#'+id));$('#mini').append($('#stagebox'));$('#pvopt').open=false;$('#stagebox').append($('#pvopt'))}
+ document.querySelectorAll('.vt button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ layout()
+}
+$('#lay').onchange=layout;
+if(mq.addEventListener)mq.addEventListener('change',layout);
+window.addEventListener('resize',fit);
+$('#pvar').onchange=e=>{document.documentElement.style.setProperty('--arn',e.target.value);fit()};
+$('#mtabs').onclick=e=>{const p=e.target.dataset.p;if(!p)return;document.querySelectorAll('#mtabs button').forEach(b=>b.classList.toggle('on',b===e.target));document.querySelectorAll('#mob .pane').forEach(x=>x.hidden=x.id!==p)};
+$('.vt').onclick=e=>{if(e.target.dataset.v)setView(e.target.dataset.v)};
+$('#stabs').onclick=e=>{if(e.target.dataset.sec){sec=e.target.dataset.sec;render()}};
+$('#preset').innerHTML='<option value="">Apply preset&hellip;</option>'+Object.keys(PRESETS).map(p=>`<option>${p}</option>`).join('');
+$('#preset').onchange=e=>{if(e.target.value){s={...D,...PRESETS[e.target.value]};render();apply();e.target.value=''}};
+
+const pick=document.createElement('input');pick.type='file';let pickFor;
+pick.onchange=()=>{const f=pick.files[0];pick.value='';if(!f||!pickFor)return;const [k,kind]=pickFor;
+ if(k==='_import'){const fr=new FileReader();fr.onload=()=>{try{s={...D,...JSON.parse(fr.result)};render();apply()}catch(e){status('Invalid theme file')}};fr.readAsText(f);return}
+ if(k==='_pv')return readFile(f,'img',v=>{$('#client_background').style.background=`url("${v}") center/cover`});
+ readFile(f,kind,v=>{s[k]=v;render();apply();if(v.length>2e6)status('Large file: Apply may fail to save it. Prefer an image URL for big GIFs/WebPs.')})};
+const dl=(n,t,m)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()};
+
+$('#form').addEventListener('input',e=>{
+ const el=e.target,k=el.dataset.k;if(!k)return;
+ let v=el.type==='checkbox'?el.checked:el.value;
+ if(el.type==='range'){const out=el.parentNode.querySelector('output');if(out)out.textContent=v}
+ if(el.type==='color')el.parentNode.querySelector('code').textContent=v;
+ if(el.type==='text'&&v==='(uploaded file)')return;
+ s[k]=typeof D[k]==='number'?+v:v;apply()
+});
+$('#form').addEventListener('click',e=>{
+ const b=e.target,id=b.id;
+ if(b.dataset.act==='_rst'){Object.assign(s,{dbW:100,dbX:0,dbY:0,dbLock:true,dbHeight:40});render();apply()}
+ else if(b.dataset.up){pickFor=[b.dataset.up,b.dataset.kind];pick.accept=b.dataset.kind==='img'?'image/*':'.ttf,.otf,.woff,.woff2';pick.click()}
+ else if(id==='copycss')navigator.clipboard.writeText(gen(s)).then(()=>status('CSS copied'));
+ else if(id==='dlcss')dl('webao-custom-theme.css',gen(s),'text/css');
+ else if(id==='exjson')dl((s.name||'theme').replace(/\W+/g,'_')+'.json',JSON.stringify(s,null,1),'application/json');
+ else if(id==='imjson'){pickFor=['_import'];pick.accept='.json';pick.click()}
+ else if(id==='reset'&&confirm('Reset every setting?')){s={...D};render();apply()}
+});
+$('#apply').onclick=()=>{try{
+ localStorage.setItem(KEY,JSON.stringify(s));localStorage.setItem('webao_custom_css',gen(s));
+ localStorage.setItem('webao_custom_enabled',$('#enabled').checked?'1':'0');status('Applied to client')
+}catch(e){status('Too large to save. Use image/font URLs instead of uploads.')}};
+$('#cancel').onclick=()=>{s={...D,...(load(KEY)||{})};render();apply();status('Reverted to applied theme')};
+['shB','shN','shX','pvt','pvn','pvd','pvp'].forEach(i=>$('#'+i).addEventListener('input',apply));
+document.querySelectorAll('input[name=cp]').forEach(i=>i.onchange=apply);
+$('#pvbg').oninput=e=>$('#client_background').style.background=e.target.value;
+$('#pvup').onclick=()=>{pickFor=['_pv','img'];pick.accept='image/*';pick.click()};
+new ResizeObserver(fit).observe($('#client_gamewindow'));
+$('#pvopt').open=false;setView('edit');render();apply();status('');
+</script>
+</body>
+</html>
