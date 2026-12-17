@@ -85,6 +85,8 @@
       rel="stylesheet"
       href="https://golden-layout.com/files/latest/css/goldenlayout-dark-theme.css"
     />
+    <!-- Filled by the theme editor (theme-editor.html); keep this AFTER every other stylesheet so it wins the cascade -->
+    <style id="custom_theme_css"></style>
     <style>
       #client_ooclog {
         text-align: left;
@@ -906,6 +908,22 @@
             <br>
             <button id="client_modcall" onclick="modcall_test()">Test modcall</button>
             -->
+        <br />
+        <br />
+        <label for="check_customtheme">Use custom theme:</label>
+        <input
+          type="checkbox"
+          id="check_customtheme"
+          name="check_customtheme"
+          onchange="toggleCustomTheme()"
+        />
+        <button
+          id="button_theme_editor"
+          class="client_button"
+          onclick="window.open('theme-editor.html', '_blank')"
+        >
+          Open theme editor
+        </button>
         <br />
         <br />
         <p>Ini editing</p>
