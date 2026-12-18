@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>webAO theme customizer</title>
-<link rel="stylesheet" href="styles/default.css">
+<link rel="stylesheet" href="styles/default.css" id="pvmenu">
 <link rel="stylesheet" href="styles/client.css">
-<link rel="stylesheet" href="styles/chatbox/aa.css">
+<link rel="stylesheet" href="styles/chatbox/aa.css" id="pvchat">
 <style>
 /* Editor chrome = the client's own palette. border-box is applied ONLY to the editor chrome, never to the stage,
    so the preview behaves like the real client (content-box) and layout bugs show up here too. */
@@ -79,6 +79,7 @@ textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;backgrou
 .emote_button{width:40px;height:40px;margin:2px;background:#7b7b7b;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px}
 .emote_button.sel{outline:2px solid var(--hv)}
 .menu_button{display:inline-block;margin:4px;cursor:pointer}
+#evidences .evi_icon{display:inline-block;vertical-align:top;margin:2px}
 </style>
 <!-- Deterministic stage geometry (same in editor and full view, independent of client.css sizing) -->
 <style id="pvbase">
@@ -91,9 +92,11 @@ textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;backgrou
 <header id="bar">
   <nav class="vt"><button data-v="edit" class="on">Editor</button><button data-v="full">Full preview</button></nav>
   <select id="lay" style="width:auto" hidden><option value="auto">Layout: Auto</option><option value="port">Portrait</option><option value="land">Landscape</option></select>
+  <input class="in" id="tname" style="width:170px" placeholder="Theme name" maxlength="40" aria-label="Theme name">
   <select id="preset" style="width:auto" class="sp"></select>
-  <label class="chk"><input type="checkbox" id="enabled">Use in client</label>
-  <button class="wb" id="apply">Apply</button><button class="wb" id="cancel">Cancel</button><span id="status"></span>
+  <label class="chk" title="Show this theme in the client's Menu theme dropdown and select it now"><input type="checkbox" id="useMenu">Use as menu theme</label>
+  <label class="chk" title="Show this theme in the client's Chatbox theme dropdown and select it now"><input type="checkbox" id="useChat">Use as chatbox</label>
+  <button class="wb" id="save">Save</button><button class="wb" id="cancel">Cancel</button><span id="status"></span>
 </header>
 <main id="edit">
   <div id="side"><nav id="stabs"></nav><div id="form"></div></div>
@@ -108,7 +111,7 @@ textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;backgrou
       <div id="slot2"></div>
     </div>
     <div id="mright">
-      <nav class="glt" id="mtabs"><button class="on" data-p="pIC">IC Options</button><button data-p="pMain">Main</button><button data-p="pLog">Log</button><button data-p="pMus">Music</button><button data-p="pPl">Players</button><button data-p="pOOC">OOC</button></nav>
+      <nav class="glt" id="mtabs"><button class="on" data-p="pIC">IC Options</button><button data-p="pMain">Main</button><button data-p="pEv">Evidence</button><button data-p="pLog">Log</button><button data-p="pMus">Music</button><button data-p="pPl">Players</button><button data-p="pOOC">OOC</button></nav>
       <div class="pane" id="pIC">
         <div id="client_iccontrols">
           <div id="client_emo"><div class="emote_button sel">1</div><div class="emote_button">2</div><div class="emote_button">3</div><div class="emote_button">4</div><div class="emote_button">5</div><div class="emote_button">6</div><div class="emote_button">7</div><div class="emote_button">8</div></div>
@@ -145,6 +148,15 @@ textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;backgrou
           <span class="menu_button"><b class="menu_icon">&#10067;</b><div class="menu_text">About</div></span>
           <span class="menu_button"><b class="menu_icon">&#128680;</b><div class="menu_text" style="color:#ce2727">Call Mod</div></span>
         </div></div>
+      </div>
+      <div class="pane" id="pEv" hidden>
+        <div id="content_2" style="text-align:left;padding:8px">
+          <fieldset><legend>Information</legend>
+            <div style="display:flex"><div class="evi_icon"></div>
+              <div id="evi_options"><input class="in" style="width:70%" placeholder="Name" value="Vase"><br><textarea id="evi_desc" class="in" style="height:48px">A suspicious blue vase.</textarea></div></div>
+          </fieldset><br>
+          <div id="evidences"><div class="evi_icon"></div><div class="evi_icon"></div><div class="evi_icon"></div><div class="evi_icon"></div><div class="evi_icon"></div></div>
+        </div>
       </div>
       <div class="pane" id="pLog" hidden><div id="client_log">
         <div class="hrtext">&#8595; log starts here &#8595;</div>
@@ -203,9 +215,14 @@ textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;backgrou
 const $=s=>document.querySelector(s),esc=v=>String(v).replace(/"/g,'&quot;');
 const AL=[['left','Left'],['center','Center'],['right','Right'],['justify','Justify']];
 // [key,label,type,default,opts,half]  types: txt url(opts=img|font) sel col rng chk rad
+const MENUS=[['default','Default'],['classic','Classic'],['soj','DD / SoJ'],['cyber','Cyber'],['trilogy','Trilogy'],['speen','April']];
+const CHATS=[['aa','AA'],['dd','DD / SoJ'],['dgs','Chronicles'],['plvsaa','PL vs AA'],['trilogy','Trilogy'],['future','Future theme'],['legacy','old webAO'],['999','999'],['acww','Animal Crossing'],['dr1','DR 1'],['dr2','DR 2'],['drv3','DR 3'],['drae','DR: AE'],['ddlc','DDLC'],['homestuck','Homestuck'],['key','Key'],['n64zelda','N64 Zelda'],['papermario','Paper Mario'],['p1','Persona 1'],['p2','Persona 2'],['p3','Persona 3'],['p4','Persona 4'],['p5','Persona 5'],['halla','VA-11 HALL-A'],['whentheycry','When They Cry Series'],['yakuza','Yakuza'],['yttd','YTTD']];
 const T={
+'Theme':[
+ ['name','Theme name (change it and press Save to make a copy)','txt','My theme'],
+ ['menuBase','Built on menu theme','sel','default',MENUS,1],['chatBase','Built on chatbox style','sel','aa',CHATS,1]],
 'Dialogue Box':[
- ['name','Name','txt','My theme'],['dbImage','Image URL (textbox and nameplate as ONE image)','url','','img'],['_ar','','info'],
+ ['dbImage','Image URL (textbox and nameplate as ONE image)','url','','img'],['_ar','','info'],
  ['dbW','Image Width (% of stage)','rng',100,[10,150,0.1],1],['dbHeight','Image Height (% of stage)','rng',40,[5,100,0.1],1],
  ['dbX','Left Offset','rng',0,[-50,100,0.1],1],['dbY','Bottom Offset','rng',0,[-50,100,0.1],1],
  ['dbLock','Keep the image proportions (height follows width, ignores Height)','chk',true],['_rst','Reset image size and position','act'],
@@ -238,6 +255,16 @@ const T={
  ['bgColor','Color','col','#1b2a44',0,1],['bgColor2','Gradient end','col','#6a3a8c',0,1],['bgAngle','Gradient angle','rng',160,[0,360,5],1],['bgDim','Darken','rng',0,[0,80,5],1],
  ['bgImage','Image URL','url','','img'],['bgFit','Image fit','sel','cover',[['cover','Fill'],['contain','Fit'],['100% 100%','Stretch'],['repeat','Tile']]],
  ['bgHide','Hide the stage image so my background shows','chk',true]],
+'Logs & Inputs':[
+ ['logMode','IC log + OOC log background','sel','none',[['none','Theme default'],['custom','Custom']]],
+ ['logBg','Log color','col','#242424',0,1],['logAlpha','Log opacity','rng',100,[0,100,5],1],['logText','Log text color','col','#ffffff',0,1],
+ ['inMode','Text boxes (Say something, OOC name/message, search, evidence fields, dropdowns)','sel','none',[['none','Theme default'],['custom','Custom']]],
+ ['inBg','Box color','col','#1a1a1a',0,1],['inText','Text color','col','#ffffff',0,1],['inBorder','Border color','col','#777777',0,1],
+ ['inBw','Border width','rng',1,[0,6,1],1],['inRadius','Corner radius','rng',2,[0,20,1],1]],
+'Evidence':[
+ ['evMode','Evidence tab','sel','none',[['none','Theme default'],['custom','Custom']]],
+ ['evBg','Panel color','col','#242424',0,1],['evAlpha','Panel opacity','rng',100,[0,100,5],1],['evText','Text color','col','#ffffff',0,1],
+ ['evItem','Item tile color (behind icons)','col','#7b7b7b',0,1],['evBorder','Frame / tile outline','col','#ffffff',0,1]],
 'Buttons':[
  ['btFont','Font URL','url','','font'],['btImage','Image URL','url','','img'],
  ['btBg','Color','col','#7b2900',0,1],['btText','Text','col','#ffffff',0,1],['btBorder','Border','col','#ffffff',0,1],['btHover','Hover color','col','#9a3a0a',0,1],
@@ -262,12 +289,17 @@ const PRESETS={
  'Pastel':{bgMode:'gradient',bgColor:'#ffd6e8',bgColor2:'#c9e4ff',dbBg:'#ffffff',dbAlpha:80,dbBorder:'#ff9ac8',dbBw:3,dbRadius:12,cDef:'#4a3a5c',nmBg:'#ff9ac8',nmAlpha:100,btBg:'#ff9ac8',btRadius:14,btHover:'#ffb3d6',btShadow:'drop',hbDef:'#7ec8ff',hbPro:'#ff8fb5',hbTrack:'#ffffff',hbBorder:'#ffffff',hbRadius:12,hbStyle:'gradient'}
 };
 const D={dbAR:0};for(const g of Object.values(T))for(const f of g)if(f[0][0]!=='_')D[f[0]]=f[3];
-const KEY='webao_custom_theme',DRAFT='webao_custom_draft';
+const LIB='webao_custom_themes',DRAFT='webao_custom_draft';
 const ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){}};
 const load=k=>{try{return JSON.parse(ls(k)||'null')}catch(e){return null}};
-let s={...D,...(load(DRAFT)||load(KEY)||{})};
+let s={...D,...(load(DRAFT)||{})};
 if(s.hbWidth>50)s.hbWidth=50; // two bars share one row, so each is at most 50%
-$('#enabled').checked=ls('webao_custom_enabled')==='1';
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const getLib=()=>{const l=load(LIB);return l&&typeof l==='object'&&!Array.isArray(l)?l:{}};
+const clean=n=>String(n||'').replace(/[<>&"]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
+const H=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// the two ticks mirror what the client currently has selected
+const syncUse=()=>{const v='custom:'+clean(s.name);$('#useMenu').checked=ls('theme')===v;$('#useChat').checked=ls('chatbox')===v};
 
 const rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a/100})`};
 // lighten (p>0) / darken (p<0) a #rrggbb color; plain rgb() so no dependency on color-mix support
@@ -277,19 +309,21 @@ const bgp=(m,c1,c2,a,d,im,fit)=>{const dd=d/100,dim=dd?`linear-gradient(rgba(0,0
  f=m!=='image'?{}:fit==='repeat'?{'background-repeat':'repeat','background-size':'auto'}:{'background-repeat':'no-repeat','background-size':fit,'background-position':'center'};
  return{'background-color':c1,'background-image':[dim,top].filter(Boolean).join(',')||'none',...f}};
 // root='body' for the real client / export; '#mob' scopes the same rules to the full preview so the editor chrome is untouched
-function gen(s,root='body'){
+function gen(s,root='body',part='all'){
+ const M=part!=='chat',C=part!=='menu'; // M = menu theme dropdown part, C = chatbox dropdown part
  const o=[],h=[];
  const r=(sel,p)=>{const b=Object.entries(p).filter(([,v])=>v!==''&&v!=null).map(([k,v])=>`${k}:${v}!important`).join(';');if(b)o.push(`${sel}{${b}}`)};
  const ff=(id,u,fb)=>{if(!u)return'';h.push(`@font-face{font-family:"${id}";src:url("${u}")}`);return`"${id}",${fb||'sans-serif'}`};
- const cf=ff('WAO-chat',s.txFont,'"Igiari Cyrillic",sans-serif'),nf=ff('WAO-name',s.nmFont),bf=ff('WAO-btn',s.btFont);
+ const cf=C?ff('WAO-chat',s.txFont,'"Igiari Cyrillic",sans-serif'):'',nf=C?ff('WAO-name',s.nmFont):'',bf=M?ff('WAO-btn',s.btFont):'';
  // background
- if(s.bgMode!=='none'){
+ if(C&&s.bgMode!=='none'){
   const d=s.bgDim/100,dim=d?`linear-gradient(rgba(0,0,0,${d}),rgba(0,0,0,${d}))`:'';
   const top=s.bgMode==='gradient'?`linear-gradient(${s.bgAngle}deg,${s.bgColor},${s.bgColor2})`:s.bgMode==='image'&&s.bgImage?`url("${s.bgImage}")`:'';
   const fit=s.bgMode!=='image'?{}:s.bgFit==='repeat'?{'background-repeat':'repeat','background-size':'auto'}:{'background-repeat':'no-repeat','background-size':s.bgFit,'background-position':'center'};
   r('#client_gamewindow',{'background-color':s.bgColor,'background-image':[dim,top].filter(Boolean).join(',')||'none',...fit});
   if(s.bgHide)r('#client_court,#client_court_classic,#client_stitch_court',{opacity:0});
  }
+ if(C){
  // dialogue box
  const img=s.dbImage?`url("${s.dbImage}")`:'';
  const lock=img&&s.dbLock&&s.dbAR>0;
@@ -311,12 +345,16 @@ function gen(s,root='body'){
    ...(ic?{width:s.nbSize+'%','aspect-ratio':'1',background:`url("${s.nbImage}") center/contain no-repeat`,'font-size':'0'}:{})});
   if(s.nbAnim>0)o.push('@keyframes wao_idle{0%,100%{transform:translateX(0)}50%{transform:translateX(30%)}}');
  }
+ }
+ if(M){
  // buttons
  const bs={none:'none',inset:'1px 1px inset rgba(0,0,0,.45)',drop:'0 2px 4px rgba(0,0,0,.5)',glow:`0 0 8px ${s.btBorder}`};
  r('.client_button',{'background-color':s.btBg,'background-image':s.btImage?`url("${s.btImage}")`:'','background-size':'100% 100%',color:s.btText,'border-style':s.btBw?'solid':'none','border-color':s.btBorder,'border-width':s.btBw+'px','border-radius':s.btRadius+'px','box-shadow':bs[s.btShadow],'font-family':bf,'font-size':s.btSize+'px',padding:`${s.btPadY}px ${s.btPadX}px`,'text-transform':s.btCaps?'uppercase':'none'});
  r('.client_button:hover',{'background-color':s.btHover,'border-color':s.btHoverB});
  r('.client_button:active,.client_button.active,.client_button.pressed',{'background-color':s.btActive});
  if(s.btShouts){r('#button_1',{'background-color':s.btHold});r('#button_2',{'background-color':s.btObj});r('#button_3',{'background-color':s.btTake})}
+ }
+ if(C){
  // penalty bars. Fixes: #client_bars is a nowrap flex row; .health-box is block + border-box + overflow hidden
  // (it is a <span>, so height was ignored, and content-box borders pushed 50%+50% onto two lines);
  // fills use plain rgb() shades instead of color-mix().
@@ -326,12 +364,29 @@ function gen(s,root='body'){
  r('.health-bar',{display:'block','box-sizing':'border-box',height:'100%',margin:'0','border-radius':Math.max(0,s.hbRadius-s.hbBw)+'px',transition:`width ${s.hbSpeed}s linear`});
  r('#client_defense_hp>.health-bar',{background:fill(s.hbDef)});r('#client_prosecutor_hp>.health-bar',{background:fill(s.hbPro)});
  if(s.hbStyle==='segmented')o.push(`.health-box::after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 2px),${s.hbTrack} calc(10% - 2px),${s.hbTrack} 10%)}`);
+ }
  // client background: the page (and GoldenLayout area) behind IC options / Main / Log / Music / Players / OOC
- if(s.uiMode!=='none'){
+ if(M&&s.uiMode!=='none'){
   const pv=root!=='body',bgs=pv?'#mob':'body,.lm_goldenlayout',pn=pv?'#mob .pane':'.lm_content';
   r(bgs,{...bgp(s.uiMode,s.uiColor,s.uiColor2,s.uiAngle,s.uiDim,s.uiImage,s.uiFit),'background-attachment':'fixed',color:s.uiText});
   r(pn,{background:rgba(s.uiPanel,s.uiPanelA),color:s.uiText});
   r('#client_iccontrols,#client_menu,#client_ooc,#client_log',{background:'transparent'});
+ }
+ // logs, text boxes and evidence. Emitted after the client-background block so they win over its transparent resets.
+ const P=root==='body'?'':root+' ',px=l=>l.map(x=>P+x).join(',');
+ if(M&&s.logMode==='custom'){
+  r(px(['#client_ooclog','#client_log']),{'background-color':rgba(s.logBg,s.logAlpha),color:s.logText});
+  r(px(['#client_ooclog a']),{color:s.logText});
+ }
+ if(M&&s.inMode==='custom'){
+  r(px(['input[type="text"]','input[type="search"]','input[type="number"]','input:not([type])','textarea','select']),{'background-color':s.inBg,color:s.inText,'border-style':s.inBw?'solid':'none','border-color':s.inBorder,'border-width':s.inBw+'px','border-radius':s.inRadius+'px'});
+  r(px(['input::placeholder','textarea::placeholder']),{color:rgba(s.inText,60)});
+ }
+ if(M&&s.evMode==='custom'){
+  r(px(['#content_2']),{'background-color':rgba(s.evBg,s.evAlpha),color:s.evText});
+  r(px(['#evi_options']),{'border-color':s.evBorder});
+  r(px(['.evi_icon:not(.dark)']),{'background-color':s.evItem});
+  r(px(['.evi_icon']),{'outline-color':s.evBorder});
  }
  return'/* webAO custom theme */\n'+h.concat(o).join('\n');
 }
@@ -346,6 +401,7 @@ function detect(){
 }
 function apply(){
  detect();$('#live').textContent=gen(s,'#mob');
+ for(const[id,u]of[['pvmenu',`styles/${s.menuBase}.css`],['pvchat',`styles/chatbox/${s.chatBase}.css`]]){const l=$('#'+id);if(l.getAttribute('href')!==u)l.setAttribute('href',u)}
  const b=$('#shB').checked;
  $('#pvx').textContent=(b?'#client_chatcontainer{outline:1px dashed #888}#client_chat{outline:1px solid #ff4d8d}#client_name{outline:1px solid #8a63ff}#client_chatwaiting{outline:1px solid #4d7dff}':'')+
   ($('#shN').checked?'':'#client_name{visibility:hidden!important}')+($('#shX').checked?'':'#client_chatwaiting{visibility:hidden!important}');
@@ -377,11 +433,16 @@ function row([k,l,t,d,o,half]){
  if(t==='act')return`<button class="wb w" data-act="${k}">${l}</button>`;
  if(t==='rad')return`<div class="rd w">${L}${o.map(([a,b])=>`<label><input type="radio" name="${k}" data-k="${k}" value="${a}"${a===v?' checked':''}>${b}</label>`).join('')}</div>`;
 }
+function libHtml(){
+ const n=Object.keys(getLib()).sort((a,b)=>a.localeCompare(b));
+ return`<fieldset style="margin-top:8px"><legend>Saved themes</legend>${n.length?n.map(k=>`<div class="urow" style="margin:4px 0;align-items:center"><span style="flex:1;color:#fff;overflow-wrap:anywhere">&#9733; ${H(k)}</span><button class="wb" data-load="${H(k)}">Load</button><button class="wb" data-del="${H(k)}">Delete</button></div>`).join(''):'<span class="lb">Nothing saved yet. Type a name at the top, tick where to use it, and press Save.</span>'}</fieldset>`
+}
 function render(){
  $('#stabs').innerHTML=[...Object.keys(T),'Share'].map(n=>`<button data-sec="${n}"${n===sec?' class="on"':''}>${n}</button>`).join('');
- $('#form').innerHTML=sec!=='Share'?`<fieldset><legend>${sec}</legend><div class="g">${T[sec].map(row).join('')}</div></fieldset>`:
+ $('#form').innerHTML=sec!=='Share'?`<fieldset><legend>${sec}</legend><div class="g">${T[sec].map(row).join('')}</div></fieldset>${sec==='Theme'?libHtml():''}`:
  `<fieldset><legend>Share</legend><div class="g"><textarea class="in w" id="cssout" readonly></textarea><div class="w btnrow"><button class="wb" id="copycss">Copy CSS</button><button class="wb" id="dlcss">Download CSS</button><button class="wb" id="exjson">Export theme</button><button class="wb" id="imjson">Import theme</button><button class="wb" id="reset">Reset all</button></div></div></fieldset>`;
- const ta=$('#cssout');if(ta)ta.value=gen(s)
+ const ta=$('#cssout');if(ta)ta.value=gen(s);
+ if($('#tname').value!==s.name)$('#tname').value=s.name
 }
 // The client sizes the chat font from the stage; the AO viewport is 256x192, so font = stageHeight*12/192.
 // Same formula in editor and full view because the stage now has the same deterministic aspect box in both.
@@ -407,7 +468,7 @@ $('#mtabs').onclick=e=>{const p=e.target.dataset.p;if(!p)return;document.querySe
 $('.vt').onclick=e=>{if(e.target.dataset.v)setView(e.target.dataset.v)};
 $('#stabs').onclick=e=>{if(e.target.dataset.sec){sec=e.target.dataset.sec;render()}};
 $('#preset').innerHTML='<option value="">Apply preset&hellip;</option>'+Object.keys(PRESETS).map(p=>`<option>${p}</option>`).join('');
-$('#preset').onchange=e=>{if(e.target.value){s={...D,...PRESETS[e.target.value]};render();apply();e.target.value=''}};
+$('#preset').onchange=e=>{if(e.target.value){s={...D,...PRESETS[e.target.value],name:s.name};render();apply();e.target.value=''}};
 
 const pick=document.createElement('input');pick.type='file';let pickFor;
 pick.onchange=()=>{const f=pick.files[0];pick.value='';if(!f||!pickFor)return;const [k,kind]=pickFor;
@@ -422,29 +483,47 @@ $('#form').addEventListener('input',e=>{
  if(el.type==='range'){const out=el.parentNode.querySelector('output');if(out)out.textContent=v}
  if(el.type==='color')el.parentNode.querySelector('code').textContent=v;
  if(el.type==='text'&&v==='(uploaded file)')return;
- s[k]=typeof D[k]==='number'?+v:v;apply()
+ s[k]=typeof D[k]==='number'?+v:v;if(k==='name')$('#tname').value=v;apply()
 });
 $('#form').addEventListener('click',e=>{
  const b=e.target,id=b.id;
- if(b.dataset.act==='_rst'){Object.assign(s,{dbW:100,dbX:0,dbY:0,dbLock:true,dbHeight:40});render();apply()}
+ if(b.dataset.load!==undefined){const l=getLib();if(own(l,b.dataset.load)&&l[b.dataset.load].s){s={...D,...l[b.dataset.load].s,name:b.dataset.load};render();apply();syncUse();status('Loaded "'+b.dataset.load+'"')}}
+ else if(b.dataset.del!==undefined){const n=b.dataset.del;if(confirm('Delete "'+n+'"?')){
+  const l=getLib(),old=own(l,n)?l[n]:{},v='custom:'+n;delete l[n];
+  try{localStorage.setItem(LIB,JSON.stringify(l));
+   if(ls('theme')===v)localStorage.setItem('theme',old.menuBase||'default');
+   if(ls('chatbox')===v)localStorage.setItem('chatbox','dynamic')}catch(e){}
+  render();syncUse();status('Deleted "'+n+'"')}}
+ else if(b.dataset.act==='_rst'){Object.assign(s,{dbW:100,dbX:0,dbY:0,dbLock:true,dbHeight:40});render();apply()}
  else if(b.dataset.up){pickFor=[b.dataset.up,b.dataset.kind];pick.accept=b.dataset.kind==='img'?'image/*':'.ttf,.otf,.woff,.woff2';pick.click()}
  else if(id==='copycss')navigator.clipboard.writeText(gen(s)).then(()=>status('CSS copied'));
  else if(id==='dlcss')dl('webao-custom-theme.css',gen(s),'text/css');
  else if(id==='exjson')dl((s.name||'theme').replace(/\W+/g,'_')+'.json',JSON.stringify(s,null,1),'application/json');
  else if(id==='imjson'){pickFor=['_import'];pick.accept='.json';pick.click()}
- else if(id==='reset'&&confirm('Reset every setting?')){s={...D};render();apply()}
+ else if(id==='reset'&&confirm('Reset every setting?')){s={...D,name:s.name};render();apply()}
 });
-$('#apply').onclick=()=>{try{
- localStorage.setItem(KEY,JSON.stringify(s));localStorage.setItem('webao_custom_css',gen(s));
- localStorage.setItem('webao_custom_enabled',$('#enabled').checked?'1':'0');status('Applied to client')
-}catch(e){status('Too large to save. Use image/font URLs instead of uploads.')}};
-$('#cancel').onclick=()=>{s={...D,...(load(KEY)||{})};render();apply();status('Reverted to applied theme')};
+$('#save').onclick=()=>{
+ const name=clean(s.name);
+ if(!name){status('Give the theme a name first');$('#tname').focus();return}
+ s.name=name;$('#tname').value=name;
+ try{
+  const lib=getLib(),v='custom:'+name;
+  lib[name]={s:{...s},menu:gen(s,'body','menu'),chat:gen(s,'body','chat'),menuBase:s.menuBase,chatBase:s.chatBase};
+  localStorage.setItem(LIB,JSON.stringify(lib));
+  if($('#useMenu').checked)localStorage.setItem('theme',v);else if(ls('theme')===v)localStorage.setItem('theme',s.menuBase);
+  if($('#useChat').checked)localStorage.setItem('chatbox',v);else if(ls('chatbox')===v)localStorage.setItem('chatbox','dynamic');
+  render();status('Saved "'+name+'"'+($('#useMenu').checked||$('#useChat').checked?'':' (pick it in the client dropdowns)'))
+ }catch(e){status('Too large to save. Use image/font URLs instead of uploads.')}
+};
+$('#cancel').onclick=()=>{const n=clean(s.name),l=getLib();s=own(l,n)&&l[n].s?{...D,...l[n].s,name:n}:{...D};render();apply();syncUse();status('Reverted to the saved version')};
+$('#tname').addEventListener('input',e=>{s.name=e.target.value;const f=document.querySelector('#form [data-k=name]');if(f)f.value=e.target.value;apply()});
+$('#tname').addEventListener('change',()=>{s.name=clean(s.name);$('#tname').value=s.name;syncUse()});
 ['shB','shN','shX','pvt','pvn','pvd','pvp'].forEach(i=>$('#'+i).addEventListener('input',apply));
 document.querySelectorAll('input[name=cp]').forEach(i=>i.onchange=apply);
 $('#pvbg').oninput=e=>$('#client_background').style.background=e.target.value;
 $('#pvup').onclick=()=>{pickFor=['_pv','img'];pick.accept='image/*';pick.click()};
 new ResizeObserver(fit).observe($('#client_gamewindow'));
-$('#pvopt').open=false;setView('edit');render();apply();status('');
+$('#pvopt').open=false;setView('edit');render();apply();syncUse();status('');
 </script>
 </body>
 </html>
