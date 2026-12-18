@@ -902,6 +902,38 @@
   height: 100%;
 }
 
+/* Timers 1-4 (user timers), stacked under timer 0 in the viewport. */
+#client_timers_vp {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  pointer-events: none;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 1px 1px 0 #000;
+}
+
+#client_timers_vp.on {
+  display: block;
+}
+
+.client_timer_row {
+  display: none;
+}
+
+.client_timer_row.on {
+  display: block;
+}
+
+.client_timer_label::after {
+  content: ": ";
+}
+
 /* Narrator textbox: a blank showname (a single space) hides the nameplate */
 #client_chatcontainer.narrator #client_name {
   display: none !important;
