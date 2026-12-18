@@ -24,6 +24,9 @@ export interface SavedTheme {
   chatBase: string;
 }
 
+export const builtinKey = (kind: "menu" | "chat", key: string) =>
+  `builtin:${kind}:${key}`;
+
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 
 export const isCustomValue = (value: string) =>
@@ -45,7 +48,18 @@ export function savedFor(
 ): SavedTheme | null {
   if (!isCustomValue(value)) return null;
   const name = value.slice(CUSTOM_PREFIX.length);
-  const t = own(lib, name) ? lib[name] : null;
+  const t = own(lib, name) && !name.startsWith("builtin:") ? lib[name] : null;
+  return t && typeof t === "object" ? t : null;
+}
+
+/** Edits the user saved onto a built-in menu theme / chatbox style (applied whenever it is selected). */
+export function builtinFor(
+  kind: "menu" | "chat",
+  key: string,
+  lib: Record<string, SavedTheme> = loadThemes(),
+): SavedTheme | null {
+  const k = builtinKey(kind, key);
+  const t = key && own(lib, k) ? lib[k] : null;
   return t && typeof t === "object" ? t : null;
 }
 
@@ -72,7 +86,9 @@ export function selectValue(id: string, value: string) {
 
 /** (Re)build the "Custom themes" group in both dropdowns, keeping the selection if it still exists. */
 export function populateCustomOptions() {
-  const names = Object.keys(loadThemes()).sort((a, b) => a.localeCompare(b));
+  const names = Object.keys(loadThemes())
+    .filter((n) => !n.startsWith("builtin:"))
+    .sort((a, b) => a.localeCompare(b));
   ["client_themeselect", "client_chatboxselect"].forEach((id) => {
     const sel = <HTMLSelectElement | null>document.getElementById(id);
     if (!sel) return;
@@ -94,15 +110,35 @@ export function populateCustomOptions() {
   });
 }
 
-/** Inject the CSS of whichever custom themes the two dropdowns currently point at. */
+/** Name of the chatbox style whose stylesheet is currently loaded ("Use characters" mode swaps it per message). */
+function loadedChatStyle(): string {
+  const link = document.getElementById("chatbox_theme");
+  const m = /chatbox\/([^/?#]+)\.css/.exec(
+    (link && link.getAttribute("href")) || "",
+  );
+  return m ? m[1] : "";
+}
+
+/**
+ * Inject the CSS for what the two dropdowns point at: a custom theme's own CSS,
+ * or edits saved onto a built-in menu theme / chatbox style.
+ */
 export function applyCustomCss() {
   const style = document.getElementById("custom_theme_css");
   if (!style) return;
   const lib = loadThemes();
-  const part = (id: string, key: "menu" | "chat") => {
+  const part = (id: string, kind: "menu" | "chat") => {
     const sel = <HTMLSelectElement | null>document.getElementById(id);
-    const t = sel ? savedFor(sel.value, lib) : null;
-    return t && typeof t[key] === "string" ? t[key] : "";
+    if (!sel) return "";
+    let t = savedFor(sel.value, lib);
+    if (!t && !isCustomValue(sel.value)) {
+      const key =
+        kind === "chat" && sel.value === "dynamic"
+          ? loadedChatStyle()
+          : sel.value;
+      t = builtinFor(kind, key, lib);
+    }
+    return t && typeof t[kind] === "string" ? t[kind] : "";
   };
   const css = [
     part("client_themeselect", "menu"),
@@ -124,7 +160,9 @@ function syncFromStorage() {
   const box = <HTMLSelectElement | null>(
     document.getElementById("client_chatboxselect")
   );
-  window.setChatbox(box ? box.value : "dynamic");
+  // "Use characters" picks a style per message; don't reset it, just refresh the CSS
+  if (box && box.value === "dynamic") applyCustomCss();
+  else window.setChatbox(box ? box.value : "dynamic");
 }
 
 export function initCustomTheme() {
