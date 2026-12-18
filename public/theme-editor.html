@@ -80,6 +80,11 @@ textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;backgrou
 .emote_button.sel{outline:2px solid var(--hv)}
 .menu_button{display:inline-block;margin:4px;cursor:pointer}
 #evidences .evi_icon{display:inline-block;vertical-align:top;margin:2px}
+.mrow{display:flex;gap:6px;align-items:center;margin:3px 0;padding:2px 4px}
+.mrow.cur{outline:1px solid var(--hv)}
+.mrow>span{flex:1;color:#fff;overflow-wrap:anywhere}
+.mrow small{color:#999;margin-left:6px}
+.mlist{max-height:230px;overflow:auto}
 </style>
 <!-- Deterministic stage geometry (same in editor and full view, independent of client.css sizing) -->
 <style id="pvbase">
@@ -94,8 +99,8 @@ textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;backgrou
   <select id="lay" style="width:auto" hidden><option value="auto">Layout: Auto</option><option value="port">Portrait</option><option value="land">Landscape</option></select>
   <input class="in" id="tname" style="width:170px" placeholder="Theme name" maxlength="40" aria-label="Theme name">
   <select id="preset" style="width:auto" class="sp"></select>
-  <label class="chk" title="Show this theme in the client's Menu theme dropdown and select it now"><input type="checkbox" id="useMenu">Use as menu theme</label>
-  <label class="chk" title="Show this theme in the client's Chatbox theme dropdown and select it now"><input type="checkbox" id="useChat">Use as chatbox</label>
+  <label class="chk" id="useMenuL" title="Show this theme in the client's Menu theme dropdown and select it now"><input type="checkbox" id="useMenu">Use as menu theme</label>
+  <label class="chk" id="useChatL" title="Show this theme in the client's Chatbox theme dropdown and select it now"><input type="checkbox" id="useChat">Use as chatbox</label>
   <button class="wb" id="save">Save</button><button class="wb" id="cancel">Cancel</button><span id="status"></span>
 </header>
 <main id="edit">
@@ -153,7 +158,9 @@ textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;backgrou
         <div id="content_2" style="text-align:left;padding:8px">
           <fieldset><legend>Information</legend>
             <div style="display:flex"><div class="evi_icon"></div>
-              <div id="evi_options"><input class="in" style="width:70%" placeholder="Name" value="Vase"><br><textarea id="evi_desc" class="in" style="height:48px">A suspicious blue vase.</textarea></div></div>
+              <div id="evi_options"><input id="evi_name" type="text" placeholder="Evidence name" value="Vase"><br><label>Icon:</label> <select id="evi_select"><option>vase.png</option></select> <input id="evi_filename" type="text" placeholder="Custom filename"></div></div>
+            <div style="display:flex;padding-top:5px"><textarea id="evi_desc" rows="5" cols="20" placeholder="Evidence description">A suspicious blue vase found at the scene.</textarea></div>
+            <div style="text-align:center;padding-top:8px"><button class="client_button hover_button">Add</button> <button class="client_button hover_button">Edit</button> <button class="client_button hover_button">Remove</button></div>
           </fieldset><br>
           <div id="evidences"><div class="evi_icon"></div><div class="evi_icon"></div><div class="evi_icon"></div><div class="evi_icon"></div><div class="evi_icon"></div></div>
         </div>
@@ -218,7 +225,7 @@ const AL=[['left','Left'],['center','Center'],['right','Right'],['justify','Just
 const MENUS=[['default','Default'],['classic','Classic'],['soj','DD / SoJ'],['cyber','Cyber'],['trilogy','Trilogy'],['speen','April']];
 const CHATS=[['aa','AA'],['dd','DD / SoJ'],['dgs','Chronicles'],['plvsaa','PL vs AA'],['trilogy','Trilogy'],['future','Future theme'],['legacy','old webAO'],['999','999'],['acww','Animal Crossing'],['dr1','DR 1'],['dr2','DR 2'],['drv3','DR 3'],['drae','DR: AE'],['ddlc','DDLC'],['homestuck','Homestuck'],['key','Key'],['n64zelda','N64 Zelda'],['papermario','Paper Mario'],['p1','Persona 1'],['p2','Persona 2'],['p3','Persona 3'],['p4','Persona 4'],['p5','Persona 5'],['halla','VA-11 HALL-A'],['whentheycry','When They Cry Series'],['yakuza','Yakuza'],['yttd','YTTD']];
 const T={
-'Theme':[
+'Themes':[
  ['name','Theme name (change it and press Save to make a copy)','txt','My theme'],
  ['menuBase','Built on menu theme','sel','default',MENUS,1],['chatBase','Built on chatbox style','sel','aa',CHATS,1]],
 'Dialogue Box':[
@@ -262,9 +269,20 @@ const T={
  ['inBg','Box color','col','#1a1a1a',0,1],['inText','Text color','col','#ffffff',0,1],['inBorder','Border color','col','#777777',0,1],
  ['inBw','Border width','rng',1,[0,6,1],1],['inRadius','Corner radius','rng',2,[0,20,1],1]],
 'Evidence':[
- ['evMode','Evidence tab','sel','none',[['none','Theme default'],['custom','Custom']]],
- ['evBg','Panel color','col','#242424',0,1],['evAlpha','Panel opacity','rng',100,[0,100,5],1],['evText','Text color','col','#ffffff',0,1],
- ['evItem','Item tile color (behind icons)','col','#7b7b7b',0,1],['evBorder','Frame / tile outline','col','#ffffff',0,1]],
+ ['evMode','Evidence tab (turns on the Evidence and Evidence Text settings)','sel','none',[['none','Theme default'],['custom','Custom']]],
+ ['evBg','Panel color (shows behind the image)','col','#242424',0,1],['evAlpha','Panel color opacity','rng',100,[0,100,5],1],
+ ['evImage','Panel background image URL','url','','img'],['evFit','Image fit','sel','cover',[['cover','Fill'],['contain','Fit'],['100% 100%','Stretch'],['repeat','Tile']],1],['evDim','Darken image','rng',0,[0,80,5],1],
+ ['evText','Text / label color','col','#ffffff',0,1],['evItem','Item tile color (behind icons)','col','#7b7b7b',0,1],['evBorder','Frame / tile outline','col','#ffffff',0,1],
+ ['evfBg','Information frame color','col','#000000',0,1],['evfAlpha','Information frame opacity (0 = see through)','rng',0,[0,100,5],1],
+ ['evfImage','Information frame image URL','url','','img'],['evfFit','Frame image fit','sel','cover',[['cover','Fill'],['contain','Fit'],['100% 100%','Stretch'],['repeat','Tile']],1]],
+'Evidence Text':[
+ ['evtFont','Font URL (whole Evidence tab)','url','','font'],['evtSize','Text size','rng',13,[8,32,1],1],['evtLine','Line height','rng',1.2,[0.8,2.5,0.05],1],
+ ['evnBg','Name box: color','col','#ffffff',0,1],['evnAlpha','Name box: opacity','rng',100,[0,100,5],1],['evnText','Name box: text color','col','#000000',0,1],
+ ['evnSize','Name box: text size','rng',13,[8,32,1],1],['evnAlign','Name box: text alignment','sel','left',AL,1],['evnW','Name box: width','rng',70,[20,100,1],1],
+ ['evdBg','Description box: color','col','#ffffff',0,1],['evdAlpha','Description box: opacity','rng',100,[0,100,5],1],['evdText','Description box: text color','col','#000000',0,1],
+ ['evdSize','Description box: text size','rng',13,[8,32,1],1],['evdLine','Description box: line height','rng',1.2,[0.8,2.5,0.05],1],['evdAlign','Description box: text alignment','sel','left',AL,1],
+ ['evdW','Description box: width','rng',100,[20,100,1],1],['evdH','Description box: height (px)','rng',100,[40,300,2],1],
+ ['evdBorder','Description box: border color','col','#777777',0,1],['evdBw','Description box: border width','rng',1,[0,8,1],1],['evdRadius','Description box: corner radius','rng',2,[0,20,1],1]],
 'Buttons':[
  ['btFont','Font URL','url','','font'],['btImage','Image URL','url','','img'],
  ['btBg','Color','col','#7b2900',0,1],['btText','Text','col','#ffffff',0,1],['btBorder','Border','col','#ffffff',0,1],['btHover','Hover color','col','#9a3a0a',0,1],
@@ -293,10 +311,21 @@ const LIB='webao_custom_themes',DRAFT='webao_custom_draft';
 const ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){}};
 const load=k=>{try{return JSON.parse(ls(k)||'null')}catch(e){return null}};
 let s={...D,...(load(DRAFT)||{})};
+// What is being edited: a custom theme (name = s.name) or a built-in menu theme / chatbox style (kind t, key k).
+const DT='webao_custom_target';
+let tg=load(DT)||{t:'custom'};if(!['custom','menu','chat'].includes(tg.t))tg={t:'custom'};
+let dirty=false,orig=''; // dirty = unsaved edits; orig = saved name of the loaded custom theme ('' for a new one)
+const bkey=(t,k)=>`builtin:${t}:${k}`;
+const bLabel=(t,k)=>((t==='menu'?MENUS:CHATS).find(x=>x[0]===k)||[k,k])[1];
+const lock=()=>tg.t==='menu'?{name:bLabel('menu',tg.k),menuBase:tg.k}:tg.t==='chat'?{name:bLabel('chat',tg.k),chatBase:tg.k}:{};
+if(tg.t!=='custom')Object.assign(s,lock());
+const MG=['Client Background','Logs & Inputs','Evidence','Evidence Text','Buttons'],CG=['Dialogue Box','Text Properties','Nameplate Properties','Next Button','Viewport Background','Penalty Bar'];
+const tabs=()=>['Themes',...(tg.t==='custom'?Object.keys(T).filter(k=>k!=='Themes'):tg.t==='menu'?MG:CG),'Share'];
 if(s.hbWidth>50)s.hbWidth=50; // two bars share one row, so each is at most 50%
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const getLib=()=>{const l=load(LIB);return l&&typeof l==='object'&&!Array.isArray(l)?l:{}};
-const clean=n=>String(n||'').replace(/[<>&"]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
+const clean=n=>String(n||'').replace(/[<>&"]/g,'').replace(/\s+/g,' ').replace(/^builtin:/i,'').trim().slice(0,40);
+const uniq=(b,l)=>{let n=clean(b),i=2;while(own(l,n))n=clean(b+' '+i++);return n};
 const H=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // the two ticks mirror what the client currently has selected
 const syncUse=()=>{const v='custom:'+clean(s.name);$('#useMenu').checked=ls('theme')===v;$('#useChat').checked=ls('chatbox')===v};
@@ -314,7 +343,7 @@ function gen(s,root='body',part='all'){
  const o=[],h=[];
  const r=(sel,p)=>{const b=Object.entries(p).filter(([,v])=>v!==''&&v!=null).map(([k,v])=>`${k}:${v}!important`).join(';');if(b)o.push(`${sel}{${b}}`)};
  const ff=(id,u,fb)=>{if(!u)return'';h.push(`@font-face{font-family:"${id}";src:url("${u}")}`);return`"${id}",${fb||'sans-serif'}`};
- const cf=C?ff('WAO-chat',s.txFont,'"Igiari Cyrillic",sans-serif'):'',nf=C?ff('WAO-name',s.nmFont):'',bf=M?ff('WAO-btn',s.btFont):'';
+ const cf=C?ff('WAO-chat',s.txFont,'"Igiari Cyrillic",sans-serif'):'',nf=C?ff('WAO-name',s.nmFont):'',bf=M?ff('WAO-btn',s.btFont):'',ef=M&&s.evMode==='custom'?ff('WAO-evi',s.evtFont):'';
  // background
  if(C&&s.bgMode!=='none'){
   const d=s.bgDim/100,dim=d?`linear-gradient(rgba(0,0,0,${d}),rgba(0,0,0,${d}))`:'';
@@ -383,10 +412,19 @@ function gen(s,root='body',part='all'){
   r(px(['input::placeholder','textarea::placeholder']),{color:rgba(s.inText,60)});
  }
  if(M&&s.evMode==='custom'){
-  r(px(['#content_2']),{'background-color':rgba(s.evBg,s.evAlpha),color:s.evText});
+  const fx=f=>f==='repeat'?{'background-repeat':'repeat','background-size':'auto'}:{'background-repeat':'no-repeat','background-size':f,'background-position':'center'};
+  const lay=(im,d)=>{const dd=d/100,dim=dd?`linear-gradient(rgba(0,0,0,${dd}),rgba(0,0,0,${dd}))`:'',top=im?`url("${im}")`:'';return[dim,top].filter(Boolean).join(',')||'none'};
+  r(px(['#content_2']),{'background-color':rgba(s.evBg,s.evAlpha),'background-image':lay(s.evImage,s.evDim),...(s.evImage?fx(s.evFit):{}),color:s.evText,'font-family':ef,'font-size':s.evtSize+'px','line-height':s.evtLine});
+  r(px(['#content_2 fieldset']),{'background-color':rgba(s.evfBg,s.evfAlpha),'background-image':lay(s.evfImage,0),...(s.evfImage?fx(s.evfFit):{}),'border-color':s.evBorder});
   r(px(['#evi_options']),{'border-color':s.evBorder});
   r(px(['.evi_icon:not(.dark)']),{'background-color':s.evItem});
   r(px(['.evi_icon']),{'outline-color':s.evBorder});
+  // name / filename / icon boxes
+  r(px(['#evi_name','#evi_filename','#evi_select']),{'background-color':rgba(s.evnBg,s.evnAlpha),color:s.evnText,'font-size':s.evnSize+'px','text-align':s.evnAlign,'font-family':ef});
+  r(px(['#evi_name','#evi_filename']),{width:s.evnW+'%','box-sizing':'border-box'});
+  // description box
+  r(px(['#evi_desc']),{'background-color':rgba(s.evdBg,s.evdAlpha),color:s.evdText,'font-size':s.evdSize+'px','line-height':s.evdLine,'text-align':s.evdAlign,'font-family':ef,flex:'0 0 auto',width:s.evdW+'%',height:s.evdH+'px','box-sizing':'border-box','border-style':s.evdBw?'solid':'none','border-color':s.evdBorder,'border-width':s.evdBw+'px','border-radius':s.evdRadius+'px'});
+  r(px(['#evi_name::placeholder','#evi_filename::placeholder','#evi_desc::placeholder']),{color:rgba(s.evdText,55)});
  }
  return'/* webAO custom theme */\n'+h.concat(o).join('\n');
 }
@@ -433,16 +471,68 @@ function row([k,l,t,d,o,half]){
  if(t==='act')return`<button class="wb w" data-act="${k}">${l}</button>`;
  if(t==='rad')return`<div class="rd w">${L}${o.map(([a,b])=>`<label><input type="radio" name="${k}" data-k="${k}" value="${a}"${a===v?' checked':''}>${b}</label>`).join('')}</div>`;
 }
-function libHtml(){
- const n=Object.keys(getLib()).sort((a,b)=>a.localeCompare(b));
- return`<fieldset style="margin-top:8px"><legend>Saved themes</legend>${n.length?n.map(k=>`<div class="urow" style="margin:4px 0;align-items:center"><span style="flex:1;color:#fff;overflow-wrap:anywhere">&#9733; ${H(k)}</span><button class="wb" data-load="${H(k)}">Load</button><button class="wb" data-del="${H(k)}">Delete</button></div>`).join(''):'<span class="lb">Nothing saved yet. Type a name at the top, tick where to use it, and press Save.</span>'}</fieldset>`
+function mgrHtml(){
+ const l=getLib(),mine=Object.keys(l).filter(k=>!k.startsWith('builtin:')).sort((a,b)=>a.localeCompare(b));
+ const cur=(t,k)=>tg.t===t&&(t==='custom'?clean(s.name)===k&&orig===k:tg.k===k);
+ const btn=(m,t,k,lbl)=>`<button class="wb" data-m="${m}" data-t="${t}" data-k="${H(k)}">${lbl}</button>`;
+ const mine_rows=mine.map(k=>`<div class="mrow${cur('custom',k)?' cur':''}"><span>&#9733; ${H(k)}${cur('custom',k)?'<small>editing</small>':''}</span>${btn('edit','custom',k,'Edit')}${btn('copy','custom',k,'Copy')}${btn('del','custom',k,'Delete')}</div>`).join('');
+ const bl=(t,list)=>list.map(([k,n])=>{const ed=own(l,bkey(t,k));return`<div class="mrow${cur(t,k)?' cur':''}"><span>${H(n)}<small>${cur(t,k)?'editing':ed?'built-in, edited':'built-in'}</small></span>${btn('edit',t,k,'Edit')}${btn('copy',t,k,'Copy')}${ed?btn('reset',t,k,'Reset'):''}</div>`}).join('');
+ return`<fieldset style="margin-top:8px"><legend>Your themes</legend><div class="btnrow" style="margin-bottom:4px"><button class="wb" data-m="new" data-t="custom" data-k="">New theme</button></div><div class="mlist">${mine_rows||'<span class="lb">Nothing saved yet. Press New theme, or Copy a built-in below.</span>'}</div></fieldset>`+
+ `<fieldset style="margin-top:8px"><legend>Built-in menu themes</legend><div class="mlist">${bl('menu',MENUS)}</div></fieldset>`+
+ `<fieldset style="margin-top:8px"><legend>Built-in chatbox styles</legend><div class="mlist">${bl('chat',CHATS)}</div></fieldset>`
 }
+function hdr(){const b=tg.t!=='custom';$('#tname').readOnly=b;$('#useMenuL').hidden=b;$('#useChatL').hidden=b;$('#tname').title=b?'Built-in: changes are saved onto the built-in itself. Use Copy to make your own.':''}
 function render(){
- $('#stabs').innerHTML=[...Object.keys(T),'Share'].map(n=>`<button data-sec="${n}"${n===sec?' class="on"':''}>${n}</button>`).join('');
- $('#form').innerHTML=sec!=='Share'?`<fieldset><legend>${sec}</legend><div class="g">${T[sec].map(row).join('')}</div></fieldset>${sec==='Theme'?libHtml():''}`:
+ if(!tabs().includes(sec))sec='Themes';
+ $('#stabs').innerHTML=tabs().map(n=>`<button data-sec="${n}"${n===sec?' class="on"':''}>${n}</button>`).join('');
+ const top=tg.t==='custom'?`<fieldset><legend>This theme</legend><div class="g">${T.Themes.map(row).join('')}</div></fieldset>`:
+  `<fieldset><legend>Built-in ${tg.t==='menu'?'menu theme':'chatbox style'}: ${H(bLabel(tg.t,tg.k))}</legend><span class="lb">Your changes are saved onto this built-in and apply whenever it is selected in the client. Reset (in the list below) puts the original back. Settings start from the editor's defaults, not from the built-in's own look. Use Copy to keep it as a separate theme.</span></fieldset>`;
+ $('#form').innerHTML=sec==='Themes'?top+mgrHtml():sec!=='Share'?`<fieldset><legend>${sec}</legend><div class="g">${T[sec].map(row).join('')}</div></fieldset>`:
  `<fieldset><legend>Share</legend><div class="g"><textarea class="in w" id="cssout" readonly></textarea><div class="w btnrow"><button class="wb" id="copycss">Copy CSS</button><button class="wb" id="dlcss">Download CSS</button><button class="wb" id="exjson">Export theme</button><button class="wb" id="imjson">Import theme</button><button class="wb" id="reset">Reset all</button></div></div></fieldset>`;
  const ta=$('#cssout');if(ta)ta.value=gen(s);
- if($('#tname').value!==s.name)$('#tname').value=s.name
+ hdr();if($('#tname').value!==s.name)$('#tname').value=s.name
+}
+// Open something for editing. Unsaved edits are only discarded after a confirm (unless force).
+function openTarget(k1,k2,force){
+ if(dirty&&!force&&!confirm('Discard your unsaved changes?'))return false;
+ const l=getLib();
+ if(k1==='custom'){if(!own(l,k2)||!l[k2].s)return false;s={...D,...l[k2].s,name:k2};tg={t:'custom'};orig=k2}
+ else{const e=own(l,bkey(k1,k2))?l[bkey(k1,k2)]:null;tg={t:k1,k:k2};s={...D,...(e&&e.s||{}),...lock()};orig=''}
+ ls(DT,JSON.stringify(tg));dirty=false;render();apply();syncUse();return true
+}
+function newTheme(){
+ if(dirty&&!confirm('Discard your unsaved changes?'))return;
+ tg={t:'custom'};ls(DT,JSON.stringify(tg));s={...D,name:uniq('My theme',getLib())};orig='';dirty=false;sec='Themes';render();apply();syncUse();status('New theme: give it a name and press Save')
+}
+function copyOf(t,k){
+ if(dirty&&!confirm('Discard your unsaved changes?'))return;
+ const l=getLib();let ss,base;
+ if(t==='custom'){if(!own(l,k)||!l[k].s)return;ss={...D,...l[k].s};base=k}
+ else{const e=own(l,bkey(t,k))?l[bkey(t,k)]:null;ss={...D,...(e&&e.s||{})};if(t==='menu')ss.menuBase=k;else ss.chatBase=k;base=bLabel(t,k)}
+ const n=uniq(base+' copy',l);ss.name=n;
+ try{l[n]={s:ss,menu:gen(ss,'body','menu'),chat:gen(ss,'body','chat'),menuBase:ss.menuBase,chatBase:ss.chatBase};localStorage.setItem(LIB,JSON.stringify(l))}
+ catch(e){status('Too large to copy. Use image/font URLs instead of uploads.');return}
+ openTarget('custom',n,true);status('Copied to "'+n+'"')
+}
+function mgr(m,t,k){
+ if(m==='edit')openTarget(t,k);
+ else if(m==='copy')copyOf(t,k);
+ else if(m==='new')newTheme();
+ else if(m==='del'){
+  if(!confirm('Delete "'+k+'"?'))return;
+  const l=getLib(),old=own(l,k)?l[k]:{},v='custom:'+k;delete l[k];
+  try{localStorage.setItem(LIB,JSON.stringify(l));
+   if(ls('theme')===v)localStorage.setItem('theme',old.menuBase||'default');
+   if(ls('chatbox')===v)localStorage.setItem('chatbox','dynamic')}catch(e){}
+  if(tg.t==='custom'&&orig===k){orig='';status('Deleted "'+k+'". The editor still holds its settings; Save to bring it back.')}else status('Deleted "'+k+'"');
+  render();syncUse()
+ }
+ else if(m==='reset'){
+  const l=getLib();delete l[bkey(t,k)];
+  try{localStorage.setItem(LIB,JSON.stringify(l))}catch(e){}
+  if(tg.t===t&&tg.k===k)openTarget(t,k,true);else render();
+  status(bLabel(t,k)+' is back to the original')
+ }
 }
 // The client sizes the chat font from the stage; the AO viewport is 256x192, so font = stageHeight*12/192.
 // Same formula in editor and full view because the stage now has the same deterministic aspect box in both.
@@ -468,13 +558,13 @@ $('#mtabs').onclick=e=>{const p=e.target.dataset.p;if(!p)return;document.querySe
 $('.vt').onclick=e=>{if(e.target.dataset.v)setView(e.target.dataset.v)};
 $('#stabs').onclick=e=>{if(e.target.dataset.sec){sec=e.target.dataset.sec;render()}};
 $('#preset').innerHTML='<option value="">Apply preset&hellip;</option>'+Object.keys(PRESETS).map(p=>`<option>${p}</option>`).join('');
-$('#preset').onchange=e=>{if(e.target.value){s={...D,...PRESETS[e.target.value],name:s.name};render();apply();e.target.value=''}};
+$('#preset').onchange=e=>{if(e.target.value){s={...D,...PRESETS[e.target.value],name:s.name,...lock()};dirty=true;render();apply();e.target.value=''}};
 
 const pick=document.createElement('input');pick.type='file';let pickFor;
 pick.onchange=()=>{const f=pick.files[0];pick.value='';if(!f||!pickFor)return;const [k,kind]=pickFor;
- if(k==='_import'){const fr=new FileReader();fr.onload=()=>{try{s={...D,...JSON.parse(fr.result)};render();apply()}catch(e){status('Invalid theme file')}};fr.readAsText(f);return}
+ if(k==='_import'){const fr=new FileReader();fr.onload=()=>{try{s={...D,...JSON.parse(fr.result),...lock()};dirty=true;render();apply()}catch(e){status('Invalid theme file')}};fr.readAsText(f);return}
  if(k==='_pv')return readFile(f,'img',v=>{$('#client_background').style.background=`url("${v}") center/cover`});
- readFile(f,kind,v=>{s[k]=v;render();apply();if(v.length>2e6)status('Large file: Apply may fail to save it. Prefer an image URL for big GIFs/WebPs.')})};
+ readFile(f,kind,v=>{s[k]=v;dirty=true;render();apply();if(v.length>2e6)status('Large file: Apply may fail to save it. Prefer an image URL for big GIFs/WebPs.')})};
 const dl=(n,t,m)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()};
 
 $('#form').addEventListener('input',e=>{
@@ -483,40 +573,46 @@ $('#form').addEventListener('input',e=>{
  if(el.type==='range'){const out=el.parentNode.querySelector('output');if(out)out.textContent=v}
  if(el.type==='color')el.parentNode.querySelector('code').textContent=v;
  if(el.type==='text'&&v==='(uploaded file)')return;
- s[k]=typeof D[k]==='number'?+v:v;if(k==='name')$('#tname').value=v;apply()
+ s[k]=typeof D[k]==='number'?+v:v;if(k==='name')$('#tname').value=v;dirty=true;apply()
 });
 $('#form').addEventListener('click',e=>{
  const b=e.target,id=b.id;
- if(b.dataset.load!==undefined){const l=getLib();if(own(l,b.dataset.load)&&l[b.dataset.load].s){s={...D,...l[b.dataset.load].s,name:b.dataset.load};render();apply();syncUse();status('Loaded "'+b.dataset.load+'"')}}
- else if(b.dataset.del!==undefined){const n=b.dataset.del;if(confirm('Delete "'+n+'"?')){
-  const l=getLib(),old=own(l,n)?l[n]:{},v='custom:'+n;delete l[n];
-  try{localStorage.setItem(LIB,JSON.stringify(l));
-   if(ls('theme')===v)localStorage.setItem('theme',old.menuBase||'default');
-   if(ls('chatbox')===v)localStorage.setItem('chatbox','dynamic')}catch(e){}
-  render();syncUse();status('Deleted "'+n+'"')}}
+ if(b.dataset.m!==undefined)mgr(b.dataset.m,b.dataset.t,b.dataset.k);
  else if(b.dataset.act==='_rst'){Object.assign(s,{dbW:100,dbX:0,dbY:0,dbLock:true,dbHeight:40});render();apply()}
  else if(b.dataset.up){pickFor=[b.dataset.up,b.dataset.kind];pick.accept=b.dataset.kind==='img'?'image/*':'.ttf,.otf,.woff,.woff2';pick.click()}
  else if(id==='copycss')navigator.clipboard.writeText(gen(s)).then(()=>status('CSS copied'));
  else if(id==='dlcss')dl('webao-custom-theme.css',gen(s),'text/css');
  else if(id==='exjson')dl((s.name||'theme').replace(/\W+/g,'_')+'.json',JSON.stringify(s,null,1),'application/json');
  else if(id==='imjson'){pickFor=['_import'];pick.accept='.json';pick.click()}
- else if(id==='reset'&&confirm('Reset every setting?')){s={...D,name:s.name};render();apply()}
+ else if(id==='reset'&&confirm('Reset every setting?')){s={...D,name:s.name,...lock()};dirty=true;render();apply()}
 });
 $('#save').onclick=()=>{
- const name=clean(s.name);
- if(!name){status('Give the theme a name first');$('#tname').focus();return}
- s.name=name;$('#tname').value=name;
  try{
+  if(tg.t!=='custom'){ // save onto a built-in: applies whenever it is selected in the client
+   const lib=getLib();
+   lib[bkey(tg.t,tg.k)]={s:{...s},menu:tg.t==='menu'?gen(s,'body','menu'):'',chat:tg.t==='chat'?gen(s,'body','chat'):'',menuBase:s.menuBase,chatBase:s.chatBase};
+   localStorage.setItem(LIB,JSON.stringify(lib));dirty=false;render();
+   status('Saved. Applies whenever "'+bLabel(tg.t,tg.k)+'" is selected in the client');return
+  }
+  const name=clean(s.name);
+  if(!name){status('Give the theme a name first');$('#tname').focus();return}
   const lib=getLib(),v='custom:'+name;
+  if(own(lib,name)&&name!==orig&&!confirm('A theme called "'+name+'" already exists. Overwrite it?'))return;
+  s.name=name;$('#tname').value=name;
   lib[name]={s:{...s},menu:gen(s,'body','menu'),chat:gen(s,'body','chat'),menuBase:s.menuBase,chatBase:s.chatBase};
   localStorage.setItem(LIB,JSON.stringify(lib));
   if($('#useMenu').checked)localStorage.setItem('theme',v);else if(ls('theme')===v)localStorage.setItem('theme',s.menuBase);
   if($('#useChat').checked)localStorage.setItem('chatbox',v);else if(ls('chatbox')===v)localStorage.setItem('chatbox','dynamic');
-  render();status('Saved "'+name+'"'+($('#useMenu').checked||$('#useChat').checked?'':' (pick it in the client dropdowns)'))
+  orig=name;dirty=false;render();status('Saved "'+name+'"'+($('#useMenu').checked||$('#useChat').checked?'':' (pick it in the client dropdowns)'))
  }catch(e){status('Too large to save. Use image/font URLs instead of uploads.')}
 };
-$('#cancel').onclick=()=>{const n=clean(s.name),l=getLib();s=own(l,n)&&l[n].s?{...D,...l[n].s,name:n}:{...D};render();apply();syncUse();status('Reverted to the saved version')};
-$('#tname').addEventListener('input',e=>{s.name=e.target.value;const f=document.querySelector('#form [data-k=name]');if(f)f.value=e.target.value;apply()});
+$('#cancel').onclick=()=>{
+ if(tg.t!=='custom'){openTarget(tg.t,tg.k,true);status('Reverted to the saved version');return}
+ const l=getLib();
+ if(orig&&own(l,orig)&&l[orig].s)openTarget('custom',orig,true);else{s={...D,name:s.name};dirty=false;render();apply();syncUse()}
+ status('Reverted to the saved version')
+};
+$('#tname').addEventListener('input',e=>{if(tg.t!=='custom')return;dirty=true;s.name=e.target.value;const f=document.querySelector('#form [data-k=name]');if(f)f.value=e.target.value;apply()});
 $('#tname').addEventListener('change',()=>{s.name=clean(s.name);$('#tname').value=s.name;syncUse()});
 ['shB','shN','shX','pvt','pvn','pvd','pvp'].forEach(i=>$('#'+i).addEventListener('input',apply));
 document.querySelectorAll('input[name=cp]').forEach(i=>i.onchange=apply);
