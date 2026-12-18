@@ -176,6 +176,104 @@ function ensureLoop() {
 }
 
 /**
+ * Animated bar images (GIF / APNG / animated WebP) keep playing by themselves, even when the
+ * clock stops. To hold one on the exact frame of the stop, the bar's image is shown through an
+ * <img> while the clock runs (so the frame we grab is the frame on screen), and when the clock
+ * stops (stop command, pause, or running out) that frame is copied into a canvas that replaces it.
+ * When the clock runs again the animated <img> comes back. Only the bar image is handled; the
+ * fill image is left alone.
+ */
+function barElement(id: number): HTMLElement | null {
+  return document.getElementById(
+    id === 0 ? "client_timer_bar" : `client_timer_bar${id}`,
+  );
+}
+
+function cssUrl(value: string): string {
+  const m = /url\((['"]?)(.*?)\1\)/.exec(value || "");
+  return m ? m[2] : "";
+}
+
+function childWithClass(el: HTMLElement, cls: string): HTMLElement | null {
+  return (
+    (Array.from(el.children).find((c) => c.classList.contains(cls)) as
+      | HTMLElement
+      | undefined) || null
+  );
+}
+
+function syncBarFrame(id: number) {
+  const bar = barElement(id);
+  if (!bar) return;
+
+  // read the image the theme set (our override below hides it, so lift it first)
+  bar.style.removeProperty("background-image");
+  const cs = getComputedStyle(bar);
+  const url = cssUrl(cs.backgroundImage);
+  let img = childWithClass(bar, "client_timer_barimg") as HTMLImageElement | null;
+  let canvas = childWithClass(
+    bar,
+    "client_timer_barfrozen",
+  ) as HTMLCanvasElement | null;
+
+  if (!url || cs.display === "none") {
+    // no bar image (or no bar): nothing to hold still, leave the CSS alone
+    img?.remove();
+    canvas?.remove();
+    delete bar.dataset.barUrl;
+    return;
+  }
+
+  if (!img) {
+    img = document.createElement("img");
+    img.className = "client_timer_barimg";
+    img.alt = "";
+    img.draggable = false;
+    bar.insertBefore(img, bar.firstChild);
+  }
+  if (!canvas) {
+    canvas = document.createElement("canvas");
+    canvas.className = "client_timer_barfrozen";
+    img.after(canvas);
+  }
+  // the animated <img> now draws the image, so hide the CSS copy of it
+  bar.style.setProperty("background-image", "none", "important");
+
+  const show = (animated: boolean) => {
+    img!.style.display = animated ? "block" : "none";
+    canvas!.style.display = animated ? "none" : "block";
+    canvas!.dataset.frozen = animated ? "0" : "1";
+  };
+
+  if (bar.dataset.barUrl !== url) {
+    // first time, or the theme changed the image
+    bar.dataset.barUrl = url;
+    img.src = url;
+    show(true);
+  }
+
+  if (clocks[id].running) {
+    if (canvas.dataset.frozen === "1") show(true); // carry on animating
+    return;
+  }
+
+  // not running: hold the frame that is on screen right now (once)
+  if (canvas.dataset.frozen === "1") return;
+  if (img.complete && img.naturalWidth > 0) {
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.drawImage(img, 0, 0);
+      show(false);
+    }
+  } else {
+    // still loading: freeze as soon as it has loaded
+    img.onload = () => syncBarFrame(id);
+  }
+}
+
+/**
  * Stops a clock the way AO2 does (text shows 00:00:00.000). The bar is NOT
  * emptied: it holds the frame it was on, until the clock is started again.
  * A clock that simply ran out has nothing left, so its bar is empty anyway.
@@ -188,6 +286,7 @@ function stopClock(id: number) {
   c.ended = true;
   c.text = "00:00:00.000";
   renderTimer();
+  syncBarFrame(id);
 }
 
 /** Handles the arguments of a TI packet (AO2 semantics). */
@@ -226,6 +325,7 @@ export function applyTimerPacket(id: number, type: number, value: number) {
   }
 
   renderTimer();
+  syncBarFrame(id);
   ensureLoop();
 }
 
