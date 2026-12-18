@@ -13,6 +13,9 @@ export function resizeChatbox() {
   clockBox.style.fontSize = `${(gameHeight * 0.0521).toFixed(1)}px`;
   trackstatusBox.style.fontSize = `${(gameHeight * 0.0521).toFixed(1)}px`;
 
+  const timerBox = document.getElementById("client_timer_vp");
+  if (timerBox) timerBox.style.fontSize = `${(gameHeight * 0.0521).toFixed(1)}px`;
+
   const trackstatus = <HTMLMarqueeElement>(
     document.getElementById("client_trackstatustext")
   );

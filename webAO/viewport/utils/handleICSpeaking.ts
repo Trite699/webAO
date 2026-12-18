@@ -589,13 +589,17 @@ export const handle_ic_speaking = async (playerChatMsg: ChatMsg) => {
     chatBoxInner.innerText = client.viewport.getTextNow();
   }
   nameBoxInner.innerText = displayname;
-  // An intentionally empty-looking showname (e.g. only spaces, as Narrator
-  // uses) should hide the nameplate plate entirely, matching how AO2 shows
-  // empty shownames with a "nothing" chatbox rather than a blank plate.
+  // Narrator mode: a showname that is blank but not empty (e.g. a single
+  // space) switches to the narrator textbox, which has no nameplate. The
+  // "narrator" class is what themes (and the theme editor's Narrator Textbox
+  // tab) hook into.
+  const rawShowname = client.viewport.getChatmsg().showname ?? "";
+  const isNarrator =
+    (rawShowname !== "" && rawShowname.trim() === "") ||
+    displayname.trim() === "";
+  chatContainerBox.classList.toggle("narrator", isNarrator);
   const nameBox = document.getElementById("client_name");
-  if (nameBox) {
-    nameBox.style.display = displayname.trim() === "" ? "none" : "";
-  }
+  if (nameBox) nameBox.style.display = "";
 
   if (
     client.viewport.getLastCharacter() !== client.viewport.getChatmsg().name

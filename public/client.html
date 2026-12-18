@@ -246,6 +246,10 @@
               <div id="client_chatwaiting">&#9658;</div>
             </div>
           </div>
+          <div id="client_timer_vp">
+            <div id="client_timer_bar"><div id="client_timer_fill"></div></div>
+            <span id="client_timer_text"></span>
+          </div>
           <div id="client_trackstatus">
             <marquee id="client_trackstatustext">None</marquee>
           </div>
@@ -1015,6 +1019,17 @@
           type="checkbox"
           id="client_hdviewport_offset"
           onclick="switchChatOffset()"
+        />
+        <br />
+        <br />
+        <br />
+        <p>Timer</p>
+        <label for="check_timer">Show timer (top left, set with /timer):</label>
+        <input
+          type="checkbox"
+          id="check_timer"
+          name="check_timer"
+          onchange="toggleShowTimer()"
         />
         <br />
         <br />

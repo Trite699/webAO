@@ -4,6 +4,7 @@ declare global {
     toggleOverrideShouts: () => void;
     downloadLog: () => void;
     toggleAutoDownloadLogs: () => void;
+    toggleShowTimer: () => void;
     onCustomShoutChosen: () => void;
     toggleMenu: (menu: number) => void;
     updateBackgroundPreview: () => void;
