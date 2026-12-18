@@ -57,17 +57,24 @@ dialog audio{width:100%}
 <div id="status" role="status"></div>
 <script>
 const $ = id => document.getElementById(id);
-// Follow the menu theme chosen in the client, also when it changes in the other tab.
-const theme = () => $("client_theme").href = `styles/${localStorage.getItem("theme") || "default"}.css`;
-// Same for the custom theme made in theme-editor.html (stored CSS + on/off flag).
-const custom = () => {
-  let css = "";
-  try { if (localStorage.getItem("webao_custom_enabled") === "1") css = localStorage.getItem("webao_custom_css") || ""; } catch (e) {}
+// Follow the menu theme chosen in the client (built-in or a custom theme saved in the theme editor),
+// also when it changes in the other tab. A custom theme loads its base theme plus its own menu CSS.
+const BASES = ["default","classic","soj","cyber","trilogy","speen"];
+const theme = () => {
+  const v = localStorage.getItem("theme") || "default";
+  let base = v, css = "";
+  if (v.startsWith("custom:")) {
+    let lib = {};
+    try { lib = JSON.parse(localStorage.getItem("webao_custom_themes") || "{}") || {}; } catch (e) {}
+    const name = v.slice(7), t = Object.prototype.hasOwnProperty.call(lib, name) ? lib[name] : null;
+    base = t && BASES.includes(t.menuBase) ? t.menuBase : "default";
+    css = t && typeof t.menu === "string" ? t.menu : "";
+  }
+  $("client_theme").href = `styles/${base}.css`;
   $("custom_theme_css").textContent = css;
 };
-addEventListener("storage", () => { theme(); custom(); });
+addEventListener("storage", theme);
 theme();
-custom();
 const ROOTS = ["characters","background","sounds","evidence"];
 const MIME = {png:"image/png",apng:"image/apng",gif:"image/gif",webp:"image/webp",jpg:"image/jpeg",jpeg:"image/jpeg",opus:"audio/ogg",ogg:"audio/ogg",mp3:"audio/mpeg",wav:"audio/wav",ini:"text/plain",json:"application/json",txt:"text/plain"};
 const mime = p => MIME[p.split(".").pop()] || "application/octet-stream";
