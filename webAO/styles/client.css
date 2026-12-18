@@ -960,6 +960,23 @@
   content: ": ";
 }
 
+/* An animated bar image is shown through this <img> so it can be held on one frame:
+   the timer script swaps in a <canvas> copy of the frame when the clock stops. */
+.client_timer_barimg,
+.client_timer_barfrozen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.client_timer_barfrozen {
+  display: none;
+}
+
 /* Narrator textbox: a blank showname (a single space) hides the nameplate */
 #client_chatcontainer.narrator #client_name {
   display: none !important;
