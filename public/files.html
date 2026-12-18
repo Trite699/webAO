@@ -63,12 +63,15 @@ const BASES = ["default","classic","soj","cyber","trilogy","speen"];
 const theme = () => {
   const v = localStorage.getItem("theme") || "default";
   let base = v, css = "";
+  let lib = {};
+  try { lib = JSON.parse(localStorage.getItem("webao_custom_themes") || "{}") || {}; } catch (e) {}
+  const has = k => Object.prototype.hasOwnProperty.call(lib, k) && lib[k] && typeof lib[k] === "object";
   if (v.startsWith("custom:")) {
-    let lib = {};
-    try { lib = JSON.parse(localStorage.getItem("webao_custom_themes") || "{}") || {}; } catch (e) {}
-    const name = v.slice(7), t = Object.prototype.hasOwnProperty.call(lib, name) ? lib[name] : null;
+    const name = v.slice(7), t = has(name) && !name.startsWith("builtin:") ? lib[name] : null;
     base = t && BASES.includes(t.menuBase) ? t.menuBase : "default";
     css = t && typeof t.menu === "string" ? t.menu : "";
+  } else if (has("builtin:menu:" + v)) {
+    css = typeof lib["builtin:menu:" + v].menu === "string" ? lib["builtin:menu:" + v].menu : "";
   }
   $("client_theme").href = `styles/${base}.css`;
   $("custom_theme_css").textContent = css;
