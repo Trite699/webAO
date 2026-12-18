@@ -902,12 +902,16 @@
   height: 100%;
 }
 
-/* Timers 1-4 (user timers), stacked under timer 0 in the viewport. */
+/* Timers 1-4 (user timers). The container covers the stage so each row can be positioned on its own
+   (theme: "set the position myself"); otherwise the rows stack under timer 0. */
 #client_timers_vp {
   display: none;
   position: absolute;
   left: 0;
   top: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
   z-index: 5;
   pointer-events: none;
   color: #fff;
@@ -915,7 +919,6 @@
   line-height: 1.2;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  text-shadow: 1px 1px 0 #000;
 }
 
 #client_timers_vp.on {
@@ -924,9 +927,32 @@
 
 .client_timer_row {
   display: none;
+  position: relative;
 }
 
 .client_timer_row.on {
+  display: block;
+}
+
+/* optional bar (a theme can turn it on, like timer 0) */
+.client_timer_rbar {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.client_timer_rfill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.client_timer_rtext {
   display: block;
 }
 
