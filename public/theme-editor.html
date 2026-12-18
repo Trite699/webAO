@@ -187,7 +187,7 @@ textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;backgrou
         <div id="client_chat"><p id="client_inner_chat"></p><div id="client_chatwaiting">&#9658;</div></div>
       </div>
       <div id="client_timer_vp"><div id="client_timer_bar"><div id="client_timer_fill"></div></div><span id="client_timer_text"></span></div>
-      <div id="client_timers_vp"><div class="client_timer_row" id="client_timer_vp1"><span class="client_timer_label">1</span><span id="client_timer_text1"></span></div><div class="client_timer_row" id="client_timer_vp2"><span class="client_timer_label">2</span><span id="client_timer_text2"></span></div><div class="client_timer_row" id="client_timer_vp3"><span class="client_timer_label">3</span><span id="client_timer_text3"></span></div><div class="client_timer_row" id="client_timer_vp4"><span class="client_timer_label">4</span><span id="client_timer_text4"></span></div></div>
+      <div id="client_timers_vp"><div class="client_timer_row" id="client_timer_vp1"><div class="client_timer_rbar" id="client_timer_bar1"><div class="client_timer_rfill" id="client_timer_fill1"></div></div><span class="client_timer_rtext"><span class="client_timer_label">1</span><span id="client_timer_text1"></span></span></div><div class="client_timer_row" id="client_timer_vp2"><div class="client_timer_rbar" id="client_timer_bar2"><div class="client_timer_rfill" id="client_timer_fill2"></div></div><span class="client_timer_rtext"><span class="client_timer_label">2</span><span id="client_timer_text2"></span></span></div><div class="client_timer_row" id="client_timer_vp3"><div class="client_timer_rbar" id="client_timer_bar3"><div class="client_timer_rfill" id="client_timer_fill3"></div></div><span class="client_timer_rtext"><span class="client_timer_label">3</span><span id="client_timer_text3"></span></span></div><div class="client_timer_row" id="client_timer_vp4"><div class="client_timer_rbar" id="client_timer_bar4"><div class="client_timer_rfill" id="client_timer_fill4"></div></div><span class="client_timer_rtext"><span class="client_timer_label">4</span><span id="client_timer_text4"></span></span></div></div>
     </div></div>
     <div id="client_bars">
       <span id="client_defense_hp" class="health-box"><div class="health-bar"></div></span>
@@ -280,12 +280,7 @@ const T={
  ['tmFillW','Fill width (% of bar)','rng',100,[10,100,0.1],1],['tmFillH','Fill height (% of bar)','rng',100,[10,100,0.1],1],
  ['tmDir','Fill empties from','sel','right',[['right','The right (shrinks toward the left)'],['left','The left (shrinks toward the right)']],1],
  ['tmFill','Fill color (no image)','col','#169de0',0,1],['tmTrack','Track color (no image)','col','#555555',0,1],['tmBorder','Border color (no image)','col','#aaaaaa',0,1],
- ['tmBw','Border width (no image)','rng',2,[0,8,1],1],['tmRadius','Corner radius (no image)','rng',5,[0,24,1],1],
- ['tmUSize','Timers 1-4: text size (% of the timer 0 text size)','rng',100,[30,200,1],1],
- ['tmUGap','Timers 1-4: space between lines (% of text height)','rng',0,[0,100,1],1],
- ['tmULabel','Timers 1-4: show the timer number before the time (1: 00:09:46.520)','chk',true],
- ['tmUCustom','Timers 1-4: set their position myself (otherwise they stack under timer 0)','chk',false],
- ['tmULeft','Timers 1-4: Left Position (% of stage)','rng',0,[0,100,0.1],1],['tmUTop','Timers 1-4: Top Position (% of stage)','rng',6,[0,100,0.1],1]],
+ ['tmBw','Border width (no image)','rng',2,[0,8,1],1],['tmRadius','Corner radius (no image)','rng',5,[0,24,1],1]],
 'Client Background':[
  ['uiMode','Page / panels background (IC options, Main, Log, Music, Players, OOC)','sel','none',[['none','Theme default'],['color','Solid color'],['gradient','Gradient'],['image','Image']]],
  ['uiColor','Color','col','#1b1b1b',0,1],['uiColor2','Gradient end','col','#3a3a3a',0,1],['uiAngle','Gradient angle','rng',160,[0,360,5],1],['uiDim','Darken','rng',0,[0,80,5],1],
@@ -341,7 +336,17 @@ const PRESETS={
  'Parchment':{bgMode:'gradient',bgColor:'#d8c39a',bgColor2:'#a98a58',dbBg:'#f1e4c3',dbAlpha:92,dbBorder:'#5a3b1a',dbBw:4,cDef:'#2d1a08',nmBg:'#5a3b1a',nmAlpha:95,btBg:'#6b4423',btBorder:'#2d1a08',btHover:'#855832',btShadow:'drop',hbDef:'#3b6e8f',hbPro:'#8f3b3b',hbTrack:'#e6d5ab',hbBorder:'#5a3b1a',hbStyle:'striped'},
  'Pastel':{bgMode:'gradient',bgColor:'#ffd6e8',bgColor2:'#c9e4ff',dbBg:'#ffffff',dbAlpha:80,dbBorder:'#ff9ac8',dbBw:3,dbRadius:12,cDef:'#4a3a5c',nmBg:'#ff9ac8',nmAlpha:100,btBg:'#ff9ac8',btRadius:14,btHover:'#ffb3d6',btShadow:'drop',hbDef:'#7ec8ff',hbPro:'#ff8fb5',hbTrack:'#ffffff',hbBorder:'#ffffff',hbRadius:12,hbStyle:'gradient'}
 };
-const D={dbAR:0,nrAR:0,nbAR:0,tmAR:0};for(const g of Object.values(T))for(const f of g)if(f[0][0]!=='_')D[f[0]]=f[3];
+// Timers 1-4: each gets its own tab with the same options as timer 0 (text / bar / images), plus its own position
+for(let i=1;i<=4;i++){
+ const pre='tm'+i,k=x=>typeof x==='string'&&x.startsWith('tm')?pre+x.slice(2):x;
+ T['Timer '+i]=[
+  ['tm'+i+'Label','Show the timer number before the time ('+i+': 00:09:46.520)','chk',true],
+  ['tm'+i+'Custom','Set the position myself (otherwise it stacks under the timers before it)','chk',false],
+  [pre+'Left','Left Position (% of stage)','rng',0,[0,100,0.1],1],[pre+'Top','Top Position (% of stage)','rng',Math.round(i*63)/10,[0,100,0.1],1],
+  ...T['Timer'].filter(f=>f[0]!=='tmLeft'&&f[0]!=='tmTop').map(f=>{const g=f.slice();g[0]=f[0]==='_artm'?'_artm'+i:k(f[0]);if(f[2]==='info')g[4]=k(f[4]);return g})
+ ]
+}
+const D={dbAR:0,nrAR:0,nbAR:0,tmAR:0,tm1AR:0,tm2AR:0,tm3AR:0,tm4AR:0};for(const g of Object.values(T))for(const f of g)if(f[0][0]!=='_')D[f[0]]=f[3];
 const LIB='webao_custom_themes',DRAFT='webao_custom_draft';
 const ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){}};
 const load=k=>{try{return JSON.parse(ls(k)||'null')}catch(e){return null}};
@@ -358,7 +363,7 @@ const lock=()=>tg.t==='menu'?{name:bLabel('menu',tg.k),menuBase:tg.k}:tg.t==='ch
 const touch=k=>{(s._t||(s._t={}))[k]=1};
 const META={};for(const g of Object.values(T))for(const f of g)if(f[2]==='rng')META[f[0]]=[f[4][0],f[4][1]];
 if(tg.t!=='custom')Object.assign(s,lock());
-const MG=['Client Background','Logs & Inputs','Evidence','Evidence Text','Buttons'],CG=['Dialogue Box','Text Properties','Nameplate Properties','Next Button','Narrator Textbox','Timer','Viewport Background','Penalty Bar'];
+const MG=['Client Background','Logs & Inputs','Evidence','Evidence Text','Buttons'],CG=['Dialogue Box','Text Properties','Nameplate Properties','Next Button','Narrator Textbox','Timer','Timer 1','Timer 2','Timer 3','Timer 4','Viewport Background','Penalty Bar'];
 const tabs=()=>['Themes',...(tg.t==='custom'?Object.keys(T).filter(k=>k!=='Themes'):tg.t==='menu'?MG:CG),'Share'];
 if(s.hbWidth>50)s.hbWidth=50; // two bars share one row, so each is at most 50%
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -448,7 +453,7 @@ function gen(s,root='body',part='all'){
   if(ni||s.nrTxOn)r(NC+' #client_chat',{position:'absolute',left:s.nrTxLeft+'%',right:'auto',top:s.nrTxTop+'%',bottom:'auto',margin:'0',width:s.nrTxW+'%',height:s.nrTxH+'%','font-size':s.nrTxSize/12+'em','text-align':s.nrTxAlign,...(ni?{background:'none',border:'none','border-image':'none','box-shadow':'none'}:{})});
  }
  // timer (top left like AO2 by default). Text, a penalty-bar style bar, or both; the bar can use two images that scale like the textbox
- if(dg('tm')){
+ if(Object.keys(D).some(k=>/^tm[A-Za-z]/.test(k)&&s[k]!==D[k])){
   const bar=s.tmStyle!=='text',bi=s.tmBarImage?`url("${s.tmBarImage}")`:'',fi=s.tmFillImage?`url("${s.tmFillImage}")`:'',tlk=bi&&s.tmLock&&s.tmAR>0,tf=ff('WAO-timer',s.tmFont);
   r('#client_timer_vp',{left:s.tmLeft+'%',top:s.tmTop+'%',color:s.tmColor,'font-family':tf,'font-size':s.tmSize/10+'em','text-shadow':s.tmShadow?'1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000':'none',
    ...(bar?{width:s.tmW+'%',height:tlk?'auto':s.tmHeight+'%','aspect-ratio':tlk?String(s.tmAR):'auto'}:{})});
@@ -456,11 +461,23 @@ function gen(s,root='body',part='all'){
    ...(bi?{}:{'background-color':s.tmTrack,'border-style':s.tmBw?'solid':'none','border-color':s.tmBorder,'border-width':s.tmBw+'px','border-radius':s.tmRadius+'px'})});
   r('#client_timer_fill',{left:s.tmFillL+'%',top:s.tmFillT+'%',width:s.tmFillW+'%',height:s.tmFillH+'%','background-image':fi||'none','background-size':'100% 100%','background-repeat':'no-repeat','background-color':fi?'transparent':s.tmFill,'border-radius':fi?'0':Math.max(0,s.tmRadius-s.tmBw)+'px',
    'clip-path':s.tmDir==='left'?'inset(0 0 0 calc(100% - var(--tm,100)*1%))':'inset(0 calc(100% - var(--tm,100)*1%) 0 0)'});
-  r('#client_timers_vp',{color:s.tmColor,'font-family':tf,'font-size':s.tmSize*s.tmUSize/1000+'em','text-shadow':s.tmShadow?'1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000':'none',
-   ...(s.tmUCustom?{left:s.tmULeft+'%',top:s.tmUTop+'%'}:{})});
-  r('.client_timer_row',{'margin-bottom':s.tmUGap?s.tmUGap/100+'em':''});
-  if(!s.tmULabel)r('.client_timer_label',{display:'none'});
   r('#client_timer_text',bar?{display:s.tmStyle==='bar'?'none':'flex',position:'absolute',left:'0',top:'0',width:'100%',height:'100%','align-items':'center','justify-content':'center'}:{display:'block'});
+ }
+
+ // timers 1-4: same look options as timer 0, each with its own position (stacked under timer 0 unless "set the position myself")
+ for(let i=1;i<=4;i++){
+  const P='tm'+i;if(!dg(P))continue;
+  const g=k=>s[P+k],R='#client_timer_vp'+i,bar=g('Style')!=='text',bi=g('BarImage')?`url("${g('BarImage')}")`:'',fi=g('FillImage')?`url("${g('FillImage')}")`:'',lk=bi&&g('Lock')&&g('AR')>0,
+   tf=g('Font')?ff('WAO-timer'+i,g('Font')):ff('WAO-timer',s.tmFont);
+  r(R,{color:g('Color'),'font-family':tf,'font-size':g('Size')/10+'em','text-shadow':g('Shadow')?'1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000':'none',
+   ...(g('Custom')?{position:'absolute',left:g('Left')+'%',top:g('Top')+'%'}:{}),
+   ...(bar?{width:g('W')+'%',height:lk?'auto':g('Height')+'%','aspect-ratio':lk?String(g('AR')):'auto'}:{})});
+  r(R+' .client_timer_rbar',{display:bar?'block':'none','box-sizing':'border-box','background-image':bi||'none','background-size':'100% 100%','background-repeat':'no-repeat',
+   ...(bi?{}:{'background-color':g('Track'),'border-style':g('Bw')?'solid':'none','border-color':g('Border'),'border-width':g('Bw')+'px','border-radius':g('Radius')+'px'})});
+  r(R+' .client_timer_rfill',{left:g('FillL')+'%',top:g('FillT')+'%',width:g('FillW')+'%',height:g('FillH')+'%','background-image':fi||'none','background-size':'100% 100%','background-repeat':'no-repeat','background-color':fi?'transparent':g('Fill'),'border-radius':fi?'0':Math.max(0,g('Radius')-g('Bw'))+'px',
+   'clip-path':g('Dir')==='left'?'inset(0 0 0 calc(100% - var(--tm,100)*1%))':'inset(0 calc(100% - var(--tm,100)*1%) 0 0)'});
+  r(R+' .client_timer_rtext',bar?{display:g('Style')==='bar'?'none':'flex',position:'absolute',left:'0',top:'0',width:'100%',height:'100%','align-items':'center','justify-content':'center'}:{display:'block'});
+  if(!g('Label'))r(R+' .client_timer_label',{display:'none'});
  }
  }
  if(M){
@@ -519,7 +536,7 @@ function gen(s,root='body',part='all'){
 
 const status=t=>$('#status').textContent=t;
 const fmtClock=ms=>{const t=Math.floor(ms),p=(n,l=2)=>String(n).padStart(l,'0');return`${p(t/3600000|0)}:${p(t/60000%60|0)}:${p(t/1000%60|0)}.${p(t%1000,3)}`};
-const ARK={dbImage:'dbAR',nrImage:'nrAR',nbImage:'nbAR',tmBarImage:'tmAR'},lastImgs={};
+const ARK={dbImage:'dbAR',nrImage:'nrAR',nbImage:'nbAR',tmBarImage:'tmAR',tm1BarImage:'tm1AR',tm2BarImage:'tm2AR',tm3BarImage:'tm3AR',tm4BarImage:'tm4AR'},lastImgs={};
 const arTxt=v=>v?v.toFixed(3)+' (width / height)':'none';
 function detect(){
  for(const[ik,ak]of Object.entries(ARK)){
@@ -535,13 +552,13 @@ function apply(){
  for(const[id,u]of[['pvmenu',`styles/${s.menuBase}.css`],['pvchat',`styles/chatbox/${s.chatBase}.css`]]){const l=$('#'+id);if(l.getAttribute('href')!==u){if(id==='pvchat'){sheetLoading=true;l.addEventListener('load',()=>{sheetLoading=false;pf()},{once:true});l.addEventListener('error',()=>{sheetLoading=false},{once:true})}l.setAttribute('href',u)}}
  const b=$('#shB').checked;
  $('#pvx').textContent=(b?'#client_chatcontainer{outline:1px dashed #888}#client_chat{outline:1px solid #ff4d8d}#client_name{outline:1px solid #8a63ff}#client_chatwaiting{outline:1px solid #4d7dff}':'')+
-  ($('#shN').checked?'':'#client_name{visibility:hidden!important}')+($('#shX').checked?'':'#client_chatwaiting{visibility:hidden!important}')+(b?'#client_timer_vp,#client_timers_vp{outline:1px solid #2fbf71}':'');
+  ($('#shN').checked?'':'#client_name{visibility:hidden!important}')+($('#shX').checked?'':'#client_chatwaiting{visibility:hidden!important}')+(b?'#client_timer_vp,.client_timer_row.on{outline:1px solid #2fbf71}':'');
  const tv=$('#client_timer_vp'),pt=+$('#pvtm').value;
  tv.classList.toggle('on',$('#shT').checked);tv.style.setProperty('--tm',pt);$('#client_timer_text').textContent=fmtClock(pt/100*180000);
  const tu=$('#client_timers_vp'),su=$('#shTU').checked;
  tu.classList.toggle('on',su);
- [[1,pt/100*180000],[2,45000+pt*100]].forEach(([i,ms])=>{$('#client_timer_vp'+i).classList.toggle('on',su);$('#client_timer_text'+i).textContent=fmtClock(ms)});
- tu.style.top=s.tmUCustom?'':($('#shT').checked?tv.offsetHeight:0)+'px';
+ for(let i=1;i<=4;i++){const f=pt*(1-(i-1)*0.2),rw=$('#client_timer_vp'+i);rw.classList.toggle('on',su);rw.style.setProperty('--tm',f);$('#client_timer_text'+i).textContent=fmtClock(f/100*180000)}
+ tu.style.paddingTop=($('#shT').checked?tv.offsetHeight:0)+'px';
  $('#client_chatcontainer').classList.toggle('narrator',$('#shNar').checked);
  const sp=document.createElement('span');sp.className=document.querySelector('input[name=cp]:checked').value;sp.textContent=$('#pvt').value;
  $('#client_inner_chat').replaceChildren(sp);$('#client_inner_name').textContent=$('#pvn').value;
