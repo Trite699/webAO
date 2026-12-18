@@ -11,7 +11,7 @@ import {
 import { showname_click } from "../dom/showNameClick";
 import { changeBlipVolume } from "../dom/changeBlipVolume";
 import { reloadTheme } from "../dom/reloadTheme";
-import { initCustomTheme } from "./customTheme";
+import { initCustomTheme, selectValue } from "./customTheme";
 import { switchAspectRatio } from "../dom/switchAspectRatio";
 const version = process.env.npm_package_version;
 
@@ -43,20 +43,18 @@ export const loadResources = () => {
     localStorage.getItem("OOC_name") ||
     `web${String(Math.round(Math.random() * 100 + 10))}`;
 
+  // Add saved custom themes to both dropdowns before restoring the selection
+  initCustomTheme();
+
   const storedTheme = localStorage.getItem("theme") || "default";
 
-  (<HTMLOptionElement>(
-    document.querySelector(`#client_themeselect [value="${storedTheme}"]`)
-  )).selected = true;
+  selectValue("client_themeselect", storedTheme);
   reloadTheme();
 
   const storedChatbox = localStorage.getItem("chatbox") || "dynamic";
 
-  (<HTMLOptionElement>(
-    document.querySelector(`#client_chatboxselect [value="${storedChatbox}"]`)
-  )).selected = true;
+  selectValue("client_chatboxselect", storedChatbox);
   setChatbox(storedChatbox);
-  initCustomTheme();
 
   (<HTMLInputElement>document.getElementById("client_mvolume")).value =
     localStorage.getItem("musicVolume") || "1";
