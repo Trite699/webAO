@@ -187,6 +187,7 @@ textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;backgrou
         <div id="client_chat"><p id="client_inner_chat"></p><div id="client_chatwaiting">&#9658;</div></div>
       </div>
       <div id="client_timer_vp"><div id="client_timer_bar"><div id="client_timer_fill"></div></div><span id="client_timer_text"></span></div>
+      <div id="client_timers_vp"><div class="client_timer_row" id="client_timer_vp1"><span class="client_timer_label">1</span><span id="client_timer_text1"></span></div><div class="client_timer_row" id="client_timer_vp2"><span class="client_timer_label">2</span><span id="client_timer_text2"></span></div><div class="client_timer_row" id="client_timer_vp3"><span class="client_timer_label">3</span><span id="client_timer_text3"></span></div><div class="client_timer_row" id="client_timer_vp4"><span class="client_timer_label">4</span><span id="client_timer_text4"></span></div></div>
     </div></div>
     <div id="client_bars">
       <span id="client_defense_hp" class="health-box"><div class="health-bar"></div></span>
@@ -205,6 +206,7 @@ textarea.in{height:170px;font:12px "Source Code Pro",Consolas,monospace;backgrou
       <label class="chk"><input type="checkbox" id="shN" checked>Show Nameplate</label>
       <label class="chk"><input type="checkbox" id="shX" checked>Show Next Button</label>
       <label class="chk"><input type="checkbox" id="shT" checked>Show Timer</label>
+      <label class="chk"><input type="checkbox" id="shTU" checked>Show Timers 1-4</label>
       <label class="chk"><input type="checkbox" id="shNar">Narrator textbox (blank showname)</label>
     </div>
     <div class="pvg"><div><span class="lb">Viewport ratio</span><select id="pvar"><option value="1.3333">4:3 (default)</option><option value="1.6667">5:3</option><option value="1.7778">16:9 (widescreen)</option></select></div></div>
@@ -278,7 +280,12 @@ const T={
  ['tmFillW','Fill width (% of bar)','rng',100,[10,100,0.1],1],['tmFillH','Fill height (% of bar)','rng',100,[10,100,0.1],1],
  ['tmDir','Fill empties from','sel','right',[['right','The right (shrinks toward the left)'],['left','The left (shrinks toward the right)']],1],
  ['tmFill','Fill color (no image)','col','#169de0',0,1],['tmTrack','Track color (no image)','col','#555555',0,1],['tmBorder','Border color (no image)','col','#aaaaaa',0,1],
- ['tmBw','Border width (no image)','rng',2,[0,8,1],1],['tmRadius','Corner radius (no image)','rng',5,[0,24,1],1]],
+ ['tmBw','Border width (no image)','rng',2,[0,8,1],1],['tmRadius','Corner radius (no image)','rng',5,[0,24,1],1],
+ ['tmUSize','Timers 1-4: text size (% of the timer 0 text size)','rng',100,[30,200,1],1],
+ ['tmUGap','Timers 1-4: space between lines (% of text height)','rng',0,[0,100,1],1],
+ ['tmULabel','Timers 1-4: show the timer number before the time (1: 00:09:46.520)','chk',true],
+ ['tmUCustom','Timers 1-4: set their position myself (otherwise they stack under timer 0)','chk',false],
+ ['tmULeft','Timers 1-4: Left Position (% of stage)','rng',0,[0,100,0.1],1],['tmUTop','Timers 1-4: Top Position (% of stage)','rng',6,[0,100,0.1],1]],
 'Client Background':[
  ['uiMode','Page / panels background (IC options, Main, Log, Music, Players, OOC)','sel','none',[['none','Theme default'],['color','Solid color'],['gradient','Gradient'],['image','Image']]],
  ['uiColor','Color','col','#1b1b1b',0,1],['uiColor2','Gradient end','col','#3a3a3a',0,1],['uiAngle','Gradient angle','rng',160,[0,360,5],1],['uiDim','Darken','rng',0,[0,80,5],1],
@@ -449,6 +456,10 @@ function gen(s,root='body',part='all'){
    ...(bi?{}:{'background-color':s.tmTrack,'border-style':s.tmBw?'solid':'none','border-color':s.tmBorder,'border-width':s.tmBw+'px','border-radius':s.tmRadius+'px'})});
   r('#client_timer_fill',{left:s.tmFillL+'%',top:s.tmFillT+'%',width:s.tmFillW+'%',height:s.tmFillH+'%','background-image':fi||'none','background-size':'100% 100%','background-repeat':'no-repeat','background-color':fi?'transparent':s.tmFill,'border-radius':fi?'0':Math.max(0,s.tmRadius-s.tmBw)+'px',
    'clip-path':s.tmDir==='left'?'inset(0 0 0 calc(100% - var(--tm,100)*1%))':'inset(0 calc(100% - var(--tm,100)*1%) 0 0)'});
+  r('#client_timers_vp',{color:s.tmColor,'font-family':tf,'font-size':s.tmSize*s.tmUSize/1000+'em','text-shadow':s.tmShadow?'1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000':'none',
+   ...(s.tmUCustom?{left:s.tmULeft+'%',top:s.tmUTop+'%'}:{})});
+  r('.client_timer_row',{'margin-bottom':s.tmUGap?s.tmUGap/100+'em':''});
+  if(!s.tmULabel)r('.client_timer_label',{display:'none'});
   r('#client_timer_text',bar?{display:s.tmStyle==='bar'?'none':'flex',position:'absolute',left:'0',top:'0',width:'100%',height:'100%','align-items':'center','justify-content':'center'}:{display:'block'});
  }
  }
@@ -524,9 +535,13 @@ function apply(){
  for(const[id,u]of[['pvmenu',`styles/${s.menuBase}.css`],['pvchat',`styles/chatbox/${s.chatBase}.css`]]){const l=$('#'+id);if(l.getAttribute('href')!==u){if(id==='pvchat'){sheetLoading=true;l.addEventListener('load',()=>{sheetLoading=false;pf()},{once:true});l.addEventListener('error',()=>{sheetLoading=false},{once:true})}l.setAttribute('href',u)}}
  const b=$('#shB').checked;
  $('#pvx').textContent=(b?'#client_chatcontainer{outline:1px dashed #888}#client_chat{outline:1px solid #ff4d8d}#client_name{outline:1px solid #8a63ff}#client_chatwaiting{outline:1px solid #4d7dff}':'')+
-  ($('#shN').checked?'':'#client_name{visibility:hidden!important}')+($('#shX').checked?'':'#client_chatwaiting{visibility:hidden!important}')+(b?'#client_timer_vp{outline:1px solid #2fbf71}':'');
+  ($('#shN').checked?'':'#client_name{visibility:hidden!important}')+($('#shX').checked?'':'#client_chatwaiting{visibility:hidden!important}')+(b?'#client_timer_vp,#client_timers_vp{outline:1px solid #2fbf71}':'');
  const tv=$('#client_timer_vp'),pt=+$('#pvtm').value;
  tv.classList.toggle('on',$('#shT').checked);tv.style.setProperty('--tm',pt);$('#client_timer_text').textContent=fmtClock(pt/100*180000);
+ const tu=$('#client_timers_vp'),su=$('#shTU').checked;
+ tu.classList.toggle('on',su);
+ [[1,pt/100*180000],[2,45000+pt*100]].forEach(([i,ms])=>{$('#client_timer_vp'+i).classList.toggle('on',su);$('#client_timer_text'+i).textContent=fmtClock(ms)});
+ tu.style.top=s.tmUCustom?'':($('#shT').checked?tv.offsetHeight:0)+'px';
  $('#client_chatcontainer').classList.toggle('narrator',$('#shNar').checked);
  const sp=document.createElement('span');sp.className=document.querySelector('input[name=cp]:checked').value;sp.textContent=$('#pvt').value;
  $('#client_inner_chat').replaceChildren(sp);$('#client_inner_name').textContent=$('#pvn').value;
@@ -648,7 +663,7 @@ function mgr(m,t,k){
 }
 // The client sizes the chat font from the stage; the AO viewport is 256x192, so font = stageHeight*12/192.
 // Same formula in editor and full view because the stage now has the same deterministic aspect box in both.
-const fit=()=>{const h=$('#client_gamewindow').clientHeight;$('#client_chatcontainer').style.fontSize=h*12/192+'px';$('#client_timer_vp').style.fontSize=h*0.0521+'px'};
+const fit=()=>{const h=$('#client_gamewindow').clientHeight;$('#client_chatcontainer').style.fontSize=h*12/192+'px';$('#client_timer_vp').style.fontSize=h*0.0521+'px';$('#client_timers_vp').style.fontSize=h*0.0521+'px'};
 const mq=window.matchMedia('(orientation:landscape) and (min-width:700px)');
 function layout(){
  const v=$('#lay').value,l=v==='land'||(v==='auto'&&mq.matches);
@@ -726,7 +741,7 @@ $('#cancel').onclick=()=>{
 };
 $('#tname').addEventListener('input',e=>{if(tg.t!=='custom')return;dirty=true;s.name=e.target.value;const f=document.querySelector('#form [data-k=name]');if(f)f.value=e.target.value;apply()});
 $('#tname').addEventListener('change',()=>{s.name=clean(s.name);$('#tname').value=s.name;syncUse()});
-['shB','shN','shX','shT','shNar','pvtm','pvt','pvn','pvd','pvp'].forEach(i=>$('#'+i).addEventListener('input',apply));
+['shB','shN','shX','shT','shTU','shNar','pvtm','pvt','pvn','pvd','pvp'].forEach(i=>$('#'+i).addEventListener('input',apply));
 document.querySelectorAll('input[name=cp]').forEach(i=>i.onchange=apply);
 $('#pvbg').oninput=e=>$('#client_background').style.background=e.target.value;
 $('#pvup').onclick=()=>{pickFor=['_pv','img'];pick.accept='image/*';pick.click()};
