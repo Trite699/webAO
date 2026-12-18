@@ -10,7 +10,8 @@
  *  - stopping (or running out) shows "00:00:00.000"
  *
  * Timer 0 (the global one, set by the server) is drawn at the top left of the
- * viewport. Timers 1-4 (the ones users can set) are listed underneath it.
+ * viewport. Timers 1-4 (the ones users can set) are listed underneath it, each
+ * with its own optional bar and position (see the theme editor).
  *
  * Besides the text, the clock exposes how much is left as a 0-100 value in the
  * CSS variable --tm on #client_timer_vp, which the theme editor's "bar" style
@@ -137,11 +138,15 @@ export function renderTimer() {
     const text = document.getElementById(`client_timer_text${id}`);
     const label = c.running || c.left > 0 ? c.text : "00:00:00.000";
     if (text && text.textContent !== label) text.textContent = label;
+    // how much is left (0-100), for a theme's bar style
+    const pct = c.total > 0 ? Math.min(100, (msLeft(c) / c.total) * 100) : 0;
+    row.style.setProperty("--tm", pct.toFixed(2));
   }
   list.classList.toggle("on", any);
   if (any) {
     if (px && list.style.fontSize !== px) list.style.fontSize = px;
-    list.style.top = `${offset}px`;
+    // rows that are not placed by the theme stack under timer 0
+    list.style.paddingTop = `${offset}px`;
   }
 }
 
