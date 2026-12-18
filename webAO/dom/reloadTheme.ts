@@ -1,15 +1,20 @@
 import { client } from "../client";
+import { applyCustomCss, menuBaseFor } from "../client/customTheme";
 
 /**
- * Triggered by the theme selector.
+ * Triggered by the theme selector. Built-in themes load styles/<name>.css;
+ * a custom theme loads the base theme it was made on, plus its own CSS.
  */
 export const reloadTheme = () => {
-  client.viewport.setTheme(
-    (<HTMLSelectElement>document.getElementById("client_themeselect")).value,
-  );
+  const value = (<HTMLSelectElement>(
+    document.getElementById("client_themeselect")
+  )).value;
+  const base = menuBaseFor(value);
+  client.viewport.setTheme(base);
 
-  localStorage.setItem("theme", client.viewport.getTheme());
+  localStorage.setItem("theme", value);
   (<HTMLAnchorElement>document.getElementById("client_theme")).href =
-    `styles/${client.viewport.getTheme()}.css`;
+    `styles/${base}.css`;
+  applyCustomCss();
 };
 window.reloadTheme = reloadTheme;
