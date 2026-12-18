@@ -9,8 +9,8 @@
  *  - text format "hh:mm:ss.zzz", refreshed ~60 times a second while running
  *  - stopping (or running out) shows "00:00:00.000"
  *
- * Only timer 0 (the main one) is drawn in the viewport. The other timers keep
- * their state but are not drawn there.
+ * Timer 0 (the global one, set by the server) is drawn at the top left of the
+ * viewport. Timers 1-4 (the ones users can set) are listed underneath it.
  *
  * Besides the text, the clock exposes how much is left as a 0-100 value in the
  * CSS variable --tm on #client_timer_vp, which the theme editor's "bar" style
@@ -27,6 +27,7 @@ interface Clock {
   left: number; // ms left while paused / stopped (the bar holds this frame)
   ended: boolean; // stopped by the server: the next start is a fresh countdown
   visible: boolean;
+  hidden: boolean; // the server explicitly hid it (TI type 3)
   text: string;
 }
 
@@ -37,6 +38,7 @@ const clocks: Clock[] = Array.from({ length: MAX_CLOCKS }, () => ({
   left: 0,
   ended: false,
   visible: false,
+  hidden: false,
   text: "",
 }));
 
@@ -76,48 +78,96 @@ function msLeft(c: Clock): number {
   return c.running ? Math.max(0, c.target - performance.now()) : c.left;
 }
 
-/** Draws timer 0 into the viewport. */
+/** Timers 1-4 are the ones normal users can set; they are listed under timer 0. */
+export const FIRST_USER_CLOCK = 1;
+
+/**
+ * Should timer `id` (1-4) be drawn? Shown when the server asked for it
+ * (TI type 2), or when it is simply counting / paused, unless the server
+ * explicitly hid it (TI type 3).
+ */
+function userClockShown(c: Clock): boolean {
+  if (c.hidden) return false;
+  return c.visible || c.running || (!c.ended && c.left > 0);
+}
+
+/** Draws timer 0, and timers 1-4 below it, into the viewport. */
 export function renderTimer() {
-  const box = document.getElementById("client_timer_vp");
-  if (!box) return;
-  const c = clocks[0];
-  const show = getShowTimer() && c.visible;
-  box.classList.toggle("on", show);
-  if (!show) return;
+  const enabled = getShowTimer();
 
   // same base size as the chatbox: 10/192 of the stage height, so it scales with the viewport
   const stage = document.getElementById("client_background");
-  if (stage && stage.offsetHeight) {
-    const px = `${(stage.offsetHeight * 0.0521).toFixed(1)}px`;
-    if (box.style.fontSize !== px) box.style.fontSize = px;
+  const px =
+    stage && stage.offsetHeight
+      ? `${(stage.offsetHeight * 0.0521).toFixed(1)}px`
+      : "";
+
+  // --- timer 0 (the global one) ---
+  const box = document.getElementById("client_timer_vp");
+  let offset = 0;
+  if (box) {
+    const c = clocks[0];
+    const show = enabled && c.visible;
+    box.classList.toggle("on", show);
+    if (show) {
+      if (px && box.style.fontSize !== px) box.style.fontSize = px;
+
+      const text = document.getElementById("client_timer_text");
+      if (text && text.textContent !== c.text) text.textContent = c.text;
+
+      const left = msLeft(c);
+      const pct = c.total > 0 ? Math.min(100, (left / c.total) * 100) : 0;
+      box.style.setProperty("--tm", pct.toFixed(2));
+      offset = box.offsetHeight;
+    }
   }
 
-  const text = document.getElementById("client_timer_text");
-  if (text && text.textContent !== c.text) text.textContent = c.text;
-
-  const left = msLeft(c);
-  const pct = c.total > 0 ? Math.min(100, (left / c.total) * 100) : 0;
-  box.style.setProperty("--tm", pct.toFixed(2));
+  // --- timers 1-4, stacked under timer 0 ---
+  const list = document.getElementById("client_timers_vp");
+  if (!list) return;
+  let any = false;
+  for (let id = FIRST_USER_CLOCK; id < MAX_CLOCKS; id++) {
+    const row = document.getElementById(`client_timer_vp${id}`);
+    if (!row) continue;
+    const c = clocks[id];
+    const show = enabled && userClockShown(c);
+    row.classList.toggle("on", show);
+    if (!show) continue;
+    any = true;
+    const text = document.getElementById(`client_timer_text${id}`);
+    const label = c.running || c.left > 0 ? c.text : "00:00:00.000";
+    if (text && text.textContent !== label) text.textContent = label;
+  }
+  list.classList.toggle("on", any);
+  if (any) {
+    if (px && list.style.fontSize !== px) list.style.fontSize = px;
+    list.style.top = `${offset}px`;
+  }
 }
 
 function tick() {
   frame = 0;
-  const c = clocks[0];
-  if (!c.running) return;
-  const left = c.target - performance.now();
-  if (left <= 0) {
-    stopClock(0);
-    clocks[0].left = 0; // ran out: the bar is empty
-    renderTimer();
-    return;
+  let anyRunning = false;
+  for (let id = 0; id < MAX_CLOCKS; id++) {
+    const c = clocks[id];
+    if (!c.running) continue;
+    const left = c.target - performance.now();
+    if (left <= 0) {
+      stopClock(id);
+      clocks[id].left = 0; // ran out: the bar is empty
+      continue;
+    }
+    c.text = formatClock(left);
+    anyRunning = true;
   }
-  c.text = formatClock(left);
   renderTimer();
-  frame = requestAnimationFrame(tick);
+  if (anyRunning) frame = requestAnimationFrame(tick);
 }
 
 function ensureLoop() {
-  if (!frame && clocks[0].running) frame = requestAnimationFrame(tick);
+  if (!frame && clocks.some((c) => c.running)) {
+    frame = requestAnimationFrame(tick);
+  }
 }
 
 /**
@@ -132,7 +182,7 @@ function stopClock(id: number) {
   c.left = frozen;
   c.ended = true;
   c.text = "00:00:00.000";
-  if (id === 0) renderTimer();
+  renderTimer();
 }
 
 /** Handles the arguments of a TI packet (AO2 semantics). */
@@ -164,14 +214,14 @@ export function applyTimerPacket(id: number, type: number, value: number) {
     }
   } else if (type === 2) {
     c.visible = true;
+    c.hidden = false;
   } else if (type === 3) {
     c.visible = false;
+    c.hidden = true;
   }
 
-  if (id === 0) {
-    renderTimer();
-    ensureLoop();
-  }
+  renderTimer();
+  ensureLoop();
 }
 
 /** Formatted time of a clock right now (used for the hidden per-timer labels). */
